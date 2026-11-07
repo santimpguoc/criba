@@ -1,0 +1,19 @@
+# Catálogo de servicios de depuración reconocibles por red (control CRIBA-C12).
+# Los nombres de servicio son los que informa Nmap con -sV.
+#
+# DECISIONES PENDIENTES:
+#   - gdbserver se ha retirado: nmap-service-probes (7.99) no tiene ninguna regla con ese nombre y nunca coincidiría.
+#   - adb y jdwp sí existen en nmap-service-probes (comprobado con Claude Code en la instalación de Nmap 7.99, 7 nov 2026).
+#   - Los nombres de servicio no se han contrastado con el fichero nmap-service-probes de la versión fijada.
+#     Un servicio de depuración que Nmap no reconozca aparecerá como "unknown" y el control será inconcluso,
+#     no conforme.
+nombre: depuracion
+version: "0.1-borrador"
+fecha: "2026-11-07"
+estado: borrador
+fuente: "Pendiente de decidir. Ejemplos tomados del texto del control C12 de la matriz v0.3 (ADB, servidores de depuración remota)."
+entradas:
+  - servicio: adb
+    protocolo: tcp
+  - servicio: jdwp
+    protocolo: tcp

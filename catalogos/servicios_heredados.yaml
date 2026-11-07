@@ -1,0 +1,12 @@
+# Catálogo de servicios heredados o inseguros (control CRIBA-C01).
+# Los nombres de servicio son los que informa Nmap con -sV.
+nombre: servicios_heredados
+version: "0.1-borrador"
+fecha: "2026-11-07"
+estado: borrador
+fuente: "Pendiente de decidir. De momento solo Telnet y FTP, que son los servicios que nombra el control C01 en la matriz v0.3."
+entradas:
+  - servicio: telnet
+    protocolo: tcp
+  - servicio: ftp
+    protocolo: tcp

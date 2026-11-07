@@ -1,0 +1,25 @@
+# CRIBA: instrucciones para Claude Code
+
+Proyecto: TFM del máster de Ciberseguridad y Privacidad de la UOC (Santi, director Carlos Hernández Gañán).
+CRIBA = Cumplimiento Regulatorio IoT Basado en Auditoría. Herramienta de línea de órdenes que evalúa un dispositivo IoT
+frente a 22 controles derivados del Cyber Resilience Act, ETSI EN 303 645 e ISVS. Contexto completo y estado: `docs/CONTEXTO_PEC3.md` (léelo primero).
+
+## Reglas de diseño (no se rompen sin consultarlo con Santi)
+- La matriz YAML (`matriz/criba_matriz_v0.3.yaml`) es la fuente de verdad. No se duplican sus reglas en el código.
+- `motor.py` es una función pura: señales -> estado. No toca red ni disco. Los evaluadores (`evaluadores.py`) solo reducen observaciones a `Senales`.
+- Cinco estados: cumple, no_cumple, sin_evidencia_suficiente, no_verificable, requiere_evidencia_documental.
+  "cumple" exige evidencia positiva. C03 (credenciales por defecto) y C07 (versiones vulnerables conocidas) nunca llegan a cumple desde la red.
+- Un incumplimiento observado gana aunque falle una precondición. Una precondición que falta cuenta como fallida.
+- CRIBA no ejecuta Nmap por su cuenta: imprime comandos (`python -m criba comandos`) y lee los XML. Solo contra dispositivos propios, en red aislada.
+- Los datos del dispositivo (banners, nombres de servicio) son entradas no fiables: se comparan, nunca se interpretan.
+
+## Pruebas
+`PYTHONPATH=src python -m unittest discover -s tests` (en Windows PowerShell: `$env:PYTHONPATH="src"; python -m unittest discover -s tests`).
+Sin pytest. Cada regla nueva lleva su test, y conviene comprobar con una mutación (romper la regla a propósito) que el test falla.
+Los XML de Nmap de las pruebas son sintéticos; hay que contrastarlos con un escaneo real.
+
+## Estilo
+- Código y comentarios en español, nombres sin tildes. Python >= 3.10, dependencia única: PyYAML.
+- Texto de la memoria del TFM: prosa, tercera persona impersonal, referencias numeradas desde [1].
+- Todo fichero escrito con ayuda de IA se anota en `AI-USAGE.md` (Santi lo revisa).
+- Al final del proyecto, recordar a Santi la gestión de cookies con js-cookie (consentimiento GDPR y preferencias), si hay parte web.

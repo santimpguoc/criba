@@ -1,0 +1,813 @@
+# CRIBA · Matriz de controles · v0.3 (borrador PEC3)
+# Fuente de verdad. Deriva de la v0.2 (PEC2_12_matriz_v0.2.yaml), que se conserva sin cambios como versión de la PEC2.
+# Licencia propuesta: CC BY-SA 4.0 (deriva de OWASP ISVS; atribuir al proyecto OWASP ISVS).
+#
+# CAMBIOS RESPECTO A v0.2 (solo de esquema; el contenido de los controles no se modifica):
+#   1. Cada precondición pasa de ser una frase a un objeto {id, descripcion}. El texto es el de v0.2.
+#      El motor evalúa la precondición por su id mediante un registro de funciones en el código.
+#   2. Las precondiciones_comunes pasan a ser grupos de precondiciones con id propio (PRE-ESCANEO-*, PRE-UDP-*).
+#   3. Nuevo bloque de nivel superior `comprobaciones`: catálogo de comprobaciones (CHK-*) con su módulo
+#      de la arquitectura. Cada control declara en `comprobacion` qué comprobaciones le aportan observaciones.
+#   4. Corrección de formato: en la v0.2, prioridad_brecha de C14, C15, C17, C18, C19, C20, C21 y C22 estaba escrito
+#      como mapa en línea. En C14 la coma del criterio ("Sin periodo declarado, el usuario...") rompía la lectura del
+#      YAML: el texto posterior a la coma se interpretaba como una clave sin valor. Los demás se leían bien.
+#      Ahora los ocho usan formato de bloque, igual que el resto de controles.
+#   5. esquema_version pasa a "0.3-borrador".
+#   6. Dos campos opcionales nuevos para los controles cuyo resultado depende de una entrada del operador
+#      o del fabricante (el motor los aplica antes que el resto de la regla común, regla "E"):
+#        si_entrada_ausente:   {entrada, resultado}  si la entrada no se aporta, el resultado es ese.
+#        si_entrada_declarada: {entrada, resultado}  si la entrada se aporta como verdadera, el resultado es ese.
+#      Se usan en C02 (lista de servicios declarados) y C13 (declaración de que no hay mecanismo de actualización).
+#
+# Estados de resultado (indicaciones del director, 07/10/2026):
+#   cumple | no_cumple | sin_evidencia_suficiente | no_verificable | requiere_evidencia_documental
+#
+# Regla de evaluación común (la aplica el motor, módulo 3.4 de PEC2_11):
+#   0. Si el servicio objeto del control no está presente y las precondiciones comunes de escaneo
+#      se cumplen, el resultado es el indicado en si_servicio_ausente (por defecto, cumple).
+#   1. Si existe evidencia de incumplimiento, el resultado es no_cumple, aunque las precondiciones fallen.
+#   2. Si no, y alguna precondición de validez falla, el resultado es sin_evidencia_suficiente.
+#   3. Si no, y se dan las condiciones de evidencia positiva, el resultado es cumple.
+#      Los controles con puede_demostrar_cumplimiento: false nunca llegan a cumple desde la red.
+#   4. En cualquier otro caso, el resultado es sin_evidencia_suficiente.
+#   no_verificable y requiere_evidencia_documental son propiedades del control, no de una prueba.
+#
+# Campos de la v0.2 que se mantienen:
+#   interfaz           ip | ninguna  (wifi y ble reservados para ampliaciones futuras; fuera del alcance de v1)
+#   no_demuestra       qué NO prueba el resultado de este control (alcance de la evidencia)
+#   si_servicio_ausente  resultado cuando el servicio objeto del control no existe (con escaneo válido)
+#   tipo_verificacion  automatica | automatica_parcial | observacion_pasiva | comprobacion_externa | manual | documental
+#
+# Decisiones abiertas que afectan a esta matriz (ver PEC2_13, apartado 6):
+#   escala de prioridad (criterio propio, sin fuente), origen de la lista de credenciales por defecto,
+#   límite de intentos del control C03, versión de ISVS citada, correspondencia ISVS de C09 y C12.
+#
+# Criterio del motor para el resto de casos (regla 4 de la regla común):
+#   - Si no hay incumplimiento ni evidencia positiva utilizable, el resultado es requiere_evidencia_documental
+#     solo en controles que no son automáticos, no pueden demostrar cumplimiento y declaran ese estado
+#     (C08, C14 a C22). En cualquier otro caso es sin_evidencia_suficiente.
+#   - El motor no usa `interfaz`: C08 (interfaz: ninguna) se trata por su tipo_verificacion.
+#   - Las condiciones de `resultados` siguen siendo texto para el lector. Las señales que decide cada comprobación
+#     (incumplimiento, evidencia positiva, servicio presente) las calcula el código de cada control.
+
+esquema_version: "0.3-borrador"
+
+# ---------------------------------------------------------------------------------------
+# Catálogo de comprobaciones. `modulo` indica el módulo de la arquitectura (PEC2, apartado 2.4.2)
+# que las implementa. `entrada` indica de dónde procede la evidencia.
+# ---------------------------------------------------------------------------------------
+comprobaciones:
+  CHK-ESCANEO-TCP:
+    descripcion: Descubrimiento de host y escaneo completo de puertos TCP con identificación de servicios
+    modulo: descubrimiento_y_escaneo
+    entrada: red
+  CHK-ESCANEO-UDP:
+    descripcion: Escaneo de la lista definida de puertos UDP con identificación de servicios
+    modulo: descubrimiento_y_escaneo
+    entrada: red
+  CHK-CREDENCIALES:
+    descripcion: Prueba de una lista corta y versionada de pares de credenciales, un intento por par y con pausas
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-TLS:
+    descripcion: Enumeración de versiones de TLS y conjuntos de cifrado, y comprobación de acceso en claro
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-RUTAS-ADMIN:
+    descripcion: Petición a un conjunto versionado de rutas de administración sin autenticación
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-MQTT:
+    descripcion: Conexión anónima y suscripción de prueba a un broker MQTT
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-VERSIONES-VULN:
+    descripcion: Contraste de las versiones de servicio identificadas con una base de vulnerabilidades versionada
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-BANNERS:
+    descripcion: Captura de banners y respuestas iniciales y búsqueda de patrones sensibles de un catálogo versionado
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-SSH:
+    descripcion: Intercambio de claves SSH y enumeración de algoritmos ofrecidos
+    modulo: comprobaciones_especificas
+    entrada: red
+  CHK-SECURITY-TXT:
+    descripcion: Consulta de security.txt en el dominio del fabricante
+    modulo: comprobaciones_especificas
+    entrada: consulta_externa
+  CHK-CAPTURA-TRAFICO:
+    descripcion: Captura de metadatos de tráfico (destinos, puertos, protocolo, volumen) sin contenido
+    modulo: comprobaciones_especificas
+    entrada: red_pasiva
+  CHK-ENTRADA-DOCUMENTAL:
+    descripcion: Documento, URL o declaración aportados por el fabricante u operador
+    modulo: registro_de_evidencia
+    entrada: operador_o_fabricante
+  CHK-PROCEDIMIENTO-MANUAL:
+    descripcion: Procedimiento ejecutado por el operador sobre el dispositivo, con resultado registrado
+    modulo: registro_de_evidencia
+    entrada: operador
+
+# ---------------------------------------------------------------------------------------
+# Precondiciones comunes reutilizables. Cada elemento tiene su propio id.
+# ---------------------------------------------------------------------------------------
+precondiciones_comunes:
+  PRE-ESCANEO:
+    - id: PRE-ESCANEO-HOST
+      descripcion: El dispositivo responde a la detección de hosts
+    - id: PRE-ESCANEO-TCP-COMPLETO
+      descripcion: El escaneo de puertos TCP ha cubierto el rango completo (1-65535) y ha terminado
+    - id: PRE-ESCANEO-SERVICIOS-IDENTIFICADOS
+      descripcion: Todos los puertos abiertos tienen el servicio identificado
+  PRE-UDP:
+    - id: PRE-UDP-COMPLETO
+      descripcion: El escaneo UDP de la lista de puertos definida en la matriz ha terminado
+    - id: PRE-UDP-SERVICIOS-IDENTIFICADOS
+      descripcion: Los puertos UDP abiertos de esa lista tienen el servicio identificado
+
+controles:
+
+  # ---------------------------------------------------------------- AUTOMÁTICOS
+
+  - id: CRIBA-C01
+    titulo: Servicios heredados o inseguros accesibles (Telnet, FTP)
+    requisitos_cra: [CRA-I.2j]
+    etsi: ["5.6-1"]
+    isvs: ["3.2.3"]
+    interfaz: ip
+    tipo_verificacion: automatica
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: alta
+      criterio: Acceso remoto sin cifrar al dispositivo; explotable sin conocimientos avanzados
+    comprobacion: [CHK-ESCANEO-TCP]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones: []
+    evidencia_registrada: [puertos_analizados, rango_completo, servicios_identificados, version_motor_escaneo, fecha, condiciones_red]
+    resultados:
+      cumple: Precondiciones superadas y ningún puerto abierto tiene Telnet o FTP identificado
+      no_cumple: Telnet o FTP identificado en cualquier puerto
+      sin_evidencia_suficiente: Dispositivo no accesible, puertos filtrados, escaneo parcial o servicio sin identificar
+    no_demuestra: Que no existan otros servicios inseguros; solo cubre Telnet y FTP
+    casos_validacion:
+      conforme: Dispositivo de referencia sin Telnet ni FTP, escaneo completo
+      no_conforme: Telnet en el puerto 23 y en un puerto no estándar
+      inconcluso: Puerto filtrado por cortafuegos; escaneo interrumpido; servicio no identificado
+
+  - id: CRIBA-C02
+    titulo: Servicios de red no necesarios (superficie de ataque)
+    requisitos_cra: [CRA-I.2j]
+    etsi: ["5.6-1", "5.6-5"]
+    isvs: ["3.2.2"]
+    interfaz: ip
+    tipo_verificacion: automatica_parcial
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: media
+      criterio: Amplía la superficie de ataque; su gravedad depende del servicio concreto
+    comprobacion: [CHK-ESCANEO-TCP, CHK-ENTRADA-DOCUMENTAL]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-LISTA-DECLARADA
+        descripcion: Se dispone de la lista de servicios declarados por el fabricante (entrada opcional)
+    si_entrada_ausente:
+      entrada: lista_servicios_declarados
+      resultado: requiere_evidencia_documental
+    evidencia_registrada: [puertos_analizados, servicios_identificados, lista_declarada_y_fuente, fecha, condiciones_red]
+    resultados:
+      cumple: Precondiciones superadas y todos los servicios abiertos figuran en la lista declarada
+      no_cumple: Hay un servicio abierto que no figura en la lista declarada
+      sin_evidencia_suficiente: Escaneo no válido o servicio sin identificar
+      requiere_evidencia_documental: No se aporta lista de servicios declarados; solo puede emitirse un inventario
+    no_demuestra: Que los servicios declarados sean necesarios; solo contrasta lo abierto con lo declarado
+    casos_validacion:
+      conforme: Servicios abiertos coinciden con la lista declarada
+      no_conforme: Servicio de administración abierto no declarado
+      inconcluso: Escaneo parcial; servicio sin identificar
+
+  - id: CRIBA-C03
+    titulo: Credenciales por defecto aceptadas
+    requisitos_cra: [CRA-I.2b, CRA-I.2d]
+    etsi: ["5.1-1", "5.1-2"]
+    isvs: ["2.1.8", "2.1.10"]
+    interfaz: ip
+    tipo_verificacion: automatica_parcial
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: alta
+      criterio: Acceso no autorizado inmediato con credenciales públicas
+    comprobacion: [CHK-ESCANEO-TCP, CHK-CREDENCIALES]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-AUTH-RESPONDE
+        descripcion: El servicio de autenticación responde
+      - id: PRE-AUTH-MECANISMO-CONOCIDO
+        descripcion: Se conoce su mecanismo de autenticación
+      - id: PRE-AUTH-SIN-BLOQUEO
+        descripcion: El servicio no bloquea los intentos durante la prueba
+    limites_de_prueba: Lista corta y versionada de pares conocidos, un intento por par, pausa entre intentos. No es fuerza bruta (ETSI 5.1-5 queda fuera). Valor del límite por decidir
+    si_servicio_ausente: sin_evidencia_suficiente
+    evidencia_registrada: [servicio_probado, version_lista_credenciales, numero_de_pares_probados, fecha, condiciones_red, bloqueo_detectado]
+    resultados:
+      cumple: No demostrable desde la red; requiere evidencia documental o comprobación manual del primer arranque
+      no_cumple: Se acepta algún par de la lista
+      sin_evidencia_suficiente: Se rechazan todos los pares probados, o el servicio bloquea los intentos, o no responde
+      requiere_evidencia_documental: Credenciales únicas por dispositivo o cambio forzado en el primer arranque (documentación del fabricante o prueba manual)
+    no_demuestra: Que no existan otras credenciales débiles; rechazar los pares probados no prueba que la configuración sea segura
+    casos_validacion:
+      conforme: No aplica a la prueba de red; caso documental con evidencia del fabricante
+      no_conforme: Servicio que acepta un par de la lista
+      inconcluso: Servicio que rechaza todos los pares; servicio con bloqueo tras N intentos; servicio caído
+
+  - id: CRIBA-C04
+    titulo: Cifrado y versiones de TLS en la interfaz web
+    requisitos_cra: [CRA-I.2e]
+    etsi: ["5.5-1"]
+    isvs: ["4.1.1", "4.1.2"]
+    interfaz: ip
+    tipo_verificacion: automatica
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: media
+      criterio: Exposición de datos y credenciales en tránsito; requiere posición de atacante en la red
+    comprobacion: [CHK-ESCANEO-TCP, CHK-TLS]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-TLS-NEGOCIADO
+        descripcion: La negociación TLS se ha completado al menos una vez
+      - id: PRE-TLS-ENUMERACION-COMPLETA
+        descripcion: La enumeración de versiones y conjuntos de cifrado ha terminado
+    si_servicio_ausente: cumple
+    evidencia_registrada: [puerto, versiones_tls_aceptadas, conjuntos_de_cifrado, acceso_en_claro, herramienta_y_version, fecha]
+    resultados:
+      cumple: Precondiciones superadas, versiones vigentes aceptadas, versiones obsoletas rechazadas y sin acceso en claro; o no hay interfaz web y el escaneo es válido
+      no_cumple: Acceso en claro a la interfaz, versión obsoleta o conjunto de cifrado débil aceptado
+      sin_evidencia_suficiente: La conexión no se establece o la prueba no puede completarse
+    no_demuestra: Validez del certificado ni anclaje de certificados (ISVS 4.1.3 y 4.1.5 quedan fuera); solo el cifrado negociado
+    casos_validacion:
+      conforme: Servidor solo con TLS 1.2 y 1.3 y conjuntos fuertes, redirección de HTTP
+      no_conforme: Servidor que acepta TLS 1.0 o HTTP sin cifrar
+      inconcluso: Servidor que corta la conexión durante la enumeración
+
+  - id: CRIBA-C05
+    titulo: Interfaz de administración accesible sin autenticación
+    requisitos_cra: [CRA-I.2d]
+    etsi: ["5.5-4", "5.5-5"]
+    isvs: ["2.1.3"]
+    interfaz: ip
+    tipo_verificacion: automatica_parcial
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: alta
+      criterio: Control del dispositivo sin credenciales
+    comprobacion: [CHK-ESCANEO-TCP, CHK-RUTAS-ADMIN]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-RUTAS-PROBADAS
+        descripcion: Se ha probado un conjunto definido y versionado de rutas de administración conocidas
+    si_servicio_ausente: cumple
+    evidencia_registrada: [rutas_probadas, version_lista_rutas, codigos_de_respuesta, fecha, condiciones_red]
+    resultados:
+      cumple: Todas las rutas probadas exigen autenticación y la prueba es válida; o no hay interfaz web y el escaneo es válido
+      no_cumple: Alguna ruta de administración responde con contenido o acción sin autenticar
+      sin_evidencia_suficiente: La interfaz no responde, la lista de rutas no cubre la interfaz o las respuestas no son interpretables
+    no_demuestra: Que no existan rutas de administración fuera de la lista probada
+    casos_validacion:
+      conforme: Todas las rutas devuelven 401 o redirigen a un inicio de sesión
+      no_conforme: Ruta de configuración accesible sin sesión
+      inconcluso: Interfaz que responde con errores del servidor; ruta no listada
+
+  - id: CRIBA-C06
+    titulo: Broker MQTT con acceso anónimo
+    requisitos_cra: [CRA-I.2d]
+    etsi: ["5.5-4"]
+    isvs: ["4.2.2"]
+    interfaz: ip
+    tipo_verificacion: automatica
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: alta
+      criterio: Lectura y publicación de mensajes sin autorización
+    comprobacion: [CHK-ESCANEO-TCP, CHK-MQTT]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-MQTT-CONEXION-RESUELTA
+        descripcion: Si hay servicio MQTT (en claro o con TLS), la conexión del cliente de prueba se ha establecido o ha sido rechazada de forma explícita
+    si_servicio_ausente: cumple
+    evidencia_registrada: [puerto, protocolo, codigo_de_retorno_connack, suscripcion_probada, fecha]
+    resultados:
+      cumple: Conexión anónima rechazada de forma explícita y prueba válida; o no hay servicio MQTT y el escaneo es válido
+      no_cumple: Conexión y suscripción anónimas aceptadas
+      sin_evidencia_suficiente: Tiempo de espera agotado, conexión cerrada sin código o servicio no identificado
+    no_demuestra: Que la autorización por tema sea correcta para usuarios autenticados
+    casos_validacion:
+      conforme: Broker que devuelve rechazo por no autorizado
+      no_conforme: Broker que permite suscribirse a todos los temas
+      inconcluso: Puerto filtrado; broker que cierra la conexión sin respuesta
+
+  - id: CRIBA-C07
+    titulo: Versiones de software con vulnerabilidades conocidas
+    requisitos_cra: [CRA-I.2a]
+    etsi: ["5.2-3", "5.3-8"]
+    isvs: ["3.2.4"]
+    interfaz: ip
+    tipo_verificacion: automatica_parcial
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: alta
+      criterio: Vulnerabilidades explotables públicas (por ejemplo, incluidas en un catálogo de explotación conocida)
+    comprobacion: [CHK-ESCANEO-TCP, CHK-VERSIONES-VULN]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-VERSION-IDENTIFICADA
+        descripcion: La versión del servicio se ha identificado con fiabilidad
+      - id: PRE-BASE-VULN-ACTUALIZADA
+        descripcion: La base de vulnerabilidades consultada está actualizada y su fecha queda registrada
+    si_servicio_ausente: sin_evidencia_suficiente
+    evidencia_registrada: [servicio, version_detectada, base_de_vulnerabilidades_y_fecha, identificadores_encontrados, fecha]
+    resultados:
+      cumple: No demostrable desde la red; la ausencia de coincidencias no prueba la ausencia de vulnerabilidades
+      no_cumple: La versión identificada coincide con una vulnerabilidad conocida explotable
+      sin_evidencia_suficiente: Versión no identificada, base desactualizada o sin coincidencias (no hay evidencia de cumplimiento)
+      requiere_evidencia_documental: Evidencia del fabricante sobre el estado de vulnerabilidades al comercializar
+    no_demuestra: Ausencia de vulnerabilidades; no cubre componentes no expuestos ni vulnerabilidades sin identificar
+    casos_validacion:
+      conforme: No aplica a la prueba de red; caso documental
+      no_conforme: Servicio de versión con vulnerabilidad pública conocida
+      inconcluso: Servicio que oculta la versión; base de datos sin conexión
+
+  - id: CRIBA-C09
+    titulo: Información sensible expuesta sin autenticar en banners y respuestas
+    requisitos_cra: [CRA-I.2j]
+    etsi: ["5.6-2"]
+    isvs: []
+    nota_trazabilidad: Sin requisito ISVS identificado en el paso 2; contrastar con el texto oficial antes de asignar uno
+    interfaz: ip
+    tipo_verificacion: automatica_parcial
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Facilita ataques posteriores; la gravedad depende de lo expuesto
+    comprobacion: [CHK-ESCANEO-TCP, CHK-BANNERS]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-BANNERS-CAPTURADOS
+        descripcion: Se han capturado los banners y las respuestas iniciales de cada servicio abierto
+      - id: PRE-CATALOGO-PATRONES
+        descripcion: Se dispone de un catálogo versionado de patrones sensibles (credenciales, claves, tokens, rutas internas, configuración)
+    si_servicio_ausente: sin_evidencia_suficiente
+    evidencia_registrada: [servicios_examinados, version_catalogo_patrones, patrones_encontrados, fecha, condiciones_red]
+    resultados:
+      cumple: No demostrable desde la red; no encontrar patrones en lo examinado no prueba que no se exponga información
+      no_cumple: Algún banner o respuesta sin autenticar contiene un patrón sensible del catálogo
+      sin_evidencia_suficiente: Sin patrones encontrados, o banners no capturados
+    no_demuestra: Que no se exponga información sensible en respuestas posteriores a la autenticación o fuera del catálogo
+    casos_validacion:
+      conforme: No aplica a la prueba de red
+      no_conforme: Servicio que devuelve un token o ruta interna en el banner
+      inconcluso: Servicio que no responde al primer mensaje; banner cortado
+
+  - id: CRIBA-C10
+    titulo: Servicios de gestión o mensajería en protocolos sin cifrar (distintos de web, Telnet y FTP)
+    requisitos_cra: [CRA-I.2e]
+    etsi: ["5.5-1", "5.5-7"]
+    isvs: ["4.1.1", "4.2.1"]
+    interfaz: ip
+    tipo_verificacion: automatica
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: media
+      criterio: Datos y credenciales visibles para quien tenga posición en la red
+    comprobacion: [CHK-ESCANEO-TCP, CHK-ESCANEO-UDP]
+    precondiciones_comunes: [PRE-ESCANEO, PRE-UDP]
+    precondiciones:
+      - id: PRE-CATALOGO-PROTOCOLOS
+        descripcion: Se dispone de un catálogo versionado de protocolos sin cifrar (por ejemplo MQTT sin TLS, SNMP v1 y v2c, CoAP sin DTLS, RTSP)
+    si_servicio_ausente: cumple
+    evidencia_registrada: [puertos_analizados, servicios_identificados, version_catalogo_protocolos, fecha, condiciones_red]
+    resultados:
+      cumple: Precondiciones superadas y ningún servicio abierto pertenece al catálogo de protocolos sin cifrar
+      no_cumple: Algún servicio abierto pertenece al catálogo
+      sin_evidencia_suficiente: Escaneo parcial, servicio sin identificar o protocolo propietario no clasificable
+    no_demuestra: Que el contenido de las comunicaciones sea realmente sensible ni que los protocolos propietarios estén cifrados; CRIBA no inspecciona contenido
+    casos_validacion:
+      conforme: Dispositivo sin protocolos del catálogo y escaneo completo
+      no_conforme: Broker MQTT en el puerto 1883 o SNMP v2c abierto
+      inconcluso: Puerto con protocolo propietario no identificado; escaneo UDP incompleto
+
+  - id: CRIBA-C11
+    titulo: Configuración criptográfica del servicio SSH
+    requisitos_cra: [CRA-I.2e]
+    etsi: ["5.5-1"]
+    isvs: ["4.1.1"]
+    nota_trazabilidad: ISVS 4.1.1 aplicado por analogía al canal SSH; contrastar con el texto oficial
+    interfaz: ip
+    tipo_verificacion: automatica
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: media
+      criterio: Descifrado o suplantación del canal de administración; requiere posición en la red
+    comprobacion: [CHK-ESCANEO-TCP, CHK-SSH]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-SSH-ENUMERACION-COMPLETA
+        descripcion: El intercambio de claves SSH se ha completado y la enumeración de algoritmos ha terminado
+    si_servicio_ausente: cumple
+    evidencia_registrada: [puerto, version_protocolo_ssh, algoritmos_ofrecidos, herramienta_y_version, fecha]
+    resultados:
+      cumple: Precondiciones superadas y ningún algoritmo ofrecido está en la lista de obsoletos de la herramienta; o no hay SSH y el escaneo es válido
+      no_cumple: Se ofrece SSH versión 1 o algún algoritmo de la lista de obsoletos
+      sin_evidencia_suficiente: El intercambio de claves no se completa o la enumeración no termina
+    no_demuestra: Que la autenticación sea fuerte; las credenciales se tratan en C03
+    casos_validacion:
+      conforme: SSH solo con algoritmos vigentes
+      no_conforme: SSH con cifrado CBC y algoritmo de intercambio de claves obsoleto
+      inconcluso: Servidor que corta la conexión durante la enumeración
+
+  - id: CRIBA-C12
+    titulo: Interfaces de depuración accesibles por red
+    requisitos_cra: [CRA-I.2j]
+    etsi: ["5.6-4A"]
+    isvs: []
+    nota_trazabilidad: Sin requisito ISVS identificado en el paso 2; contrastar con el texto oficial antes de asignar uno
+    interfaz: ip
+    tipo_verificacion: automatica
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: alta
+      criterio: Las interfaces de depuración suelen dar control total del dispositivo
+    comprobacion: [CHK-ESCANEO-TCP]
+    precondiciones_comunes: [PRE-ESCANEO]
+    precondiciones:
+      - id: PRE-CATALOGO-DEPURACION
+        descripcion: Se dispone de un catálogo versionado de servicios de depuración reconocibles por red (por ejemplo ADB, servidores de depuración remota)
+    si_servicio_ausente: cumple
+    evidencia_registrada: [puertos_analizados, servicios_identificados, version_catalogo_depuracion, fecha, condiciones_red]
+    resultados:
+      cumple: Precondiciones superadas y ningún servicio abierto pertenece al catálogo de depuración
+      no_cumple: Algún servicio abierto pertenece al catálogo de depuración
+      sin_evidencia_suficiente: Escaneo parcial o servicio sin identificar
+    no_demuestra: Que no existan interfaces físicas de depuración (UART, JTAG); solo las accesibles por red
+    casos_validacion:
+      conforme: Dispositivo sin servicios del catálogo y escaneo completo
+      no_conforme: Servicio ADB abierto
+      inconcluso: Puerto abierto con servicio no identificado
+
+  # ------------------------------------------------- OBSERVACIÓN, COMPROBACIÓN EXTERNA, MANUALES
+
+  - id: CRIBA-C08
+    titulo: Contacto de divulgación de vulnerabilidades publicado
+    requisitos_cra: [CRA-II.5, CRA-II.6]
+    etsi: ["5.2-1"]
+    isvs: ["1.1.5"]
+    interfaz: ninguna
+    tipo_verificacion: comprobacion_externa
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Sin canal de notificación, los investigadores no pueden informar al fabricante
+    comprobacion: [CHK-SECURITY-TXT, CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-DOMINIO-CONOCIDO
+        descripcion: Se conoce el dominio del fabricante (entrada obligatoria)
+      - id: PRE-DOMINIO-RESPONDE
+        descripcion: El dominio responde
+    evidencia_registrada: [dominio, url_consultada, contenido_contacto, fecha]
+    resultados:
+      cumple: No demostrable desde la red; la política de divulgación es un elemento documental
+      no_cumple: No determinable solo con la ausencia del archivo security.txt, porque la política puede estar publicada en otra página
+      sin_evidencia_suficiente: Dominio no accesible o archivo no interpretable
+      requiere_evidencia_documental: Resultado habitual. Un security.txt válido con contacto se registra como evidencia parcial del canal; la política publicada debe aportarse como URL o documento del fabricante
+    no_demuestra: Que la política exista, se aplique o se atienda; solo la presencia de un contacto en una ubicación convencional
+    casos_validacion:
+      conforme: Dominio con security.txt válido y política enlazada
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Dominio caído; archivo con formato no válido
+
+  - id: CRIBA-C13
+    titulo: Canal cifrado en la consulta y descarga de actualizaciones
+    requisitos_cra: [CRA-I.2c, CRA-II.7]
+    etsi: ["5.3-2", "5.3-10"]
+    isvs: ["3.4.12"]
+    interfaz: ip
+    tipo_verificacion: observacion_pasiva
+    puede_demostrar_cumplimiento: true
+    prioridad_brecha:
+      nivel: media
+      criterio: Una actualización sin canal protegido puede ser alterada en tránsito
+    comprobacion: [CHK-CAPTURA-TRAFICO]
+    precondiciones:
+      - id: PRE-CAPTURA-ACTUALIZACION
+        descripcion: Hay una captura de metadatos de tráfico (destinos, puertos, protocolo) durante una comprobación de actualizaciones provocada por el operador
+      - id: PRE-TRAFICO-ACTUALIZACION-OBSERVADO
+        descripcion: Se ha observado tráfico de actualización (el destino se asocia al fabricante o a un servicio de actualizaciones)
+    entradas_opcionales: [procedimiento_para_provocar_la_comprobacion, sin_mecanismo_de_actualizacion]
+    si_entrada_declarada:
+      entrada: sin_mecanismo_de_actualizacion
+      resultado: requiere_evidencia_documental
+    evidencia_registrada: [ventana_de_captura, destinos, puertos, protocolo, accion_del_operador, fecha]
+    resultados:
+      cumple: Todo el tráfico de actualización observado usa un canal cifrado
+      no_cumple: Se observa consulta o descarga de actualizaciones en protocolo sin cifrar
+      sin_evidencia_suficiente: No se observa tráfico de actualización en la ventana de captura
+      requiere_evidencia_documental: El dispositivo no ofrece actualizaciones o el fabricante no declara el mecanismo
+    no_demuestra: Firma de las actualizaciones, comprobación de integridad ni autenticación del servidor (requieren análisis del firmware). Solo el canal. Solo se registran metadatos, no contenido
+    casos_validacion:
+      conforme: Comprobación de actualización observada solo por TLS
+      no_conforme: Descarga de actualización por HTTP
+      inconcluso: Ventana de captura sin tráfico de actualización
+
+  - id: CRIBA-C16
+    titulo: Restablecimiento de fábrica y borrado de datos por el usuario
+    requisitos_cra: [CRA-I.2b, CRA-I.2m]
+    etsi: ["5.11-1", "5.12-1"]
+    isvs: ["2.3.2", "2.3.3"]
+    interfaz: ninguna
+    tipo_verificacion: manual
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Sin borrado fiable, el siguiente usuario puede acceder a datos y ajustes del anterior
+    comprobacion: [CHK-PROCEDIMIENTO-MANUAL, CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-OPERADOR-DISPOSITIVO-INSTRUCCIONES
+        descripcion: El operador dispone del dispositivo y de las instrucciones del fabricante
+    procedimiento_manual: Registrar datos de prueba, ejecutar el restablecimiento descrito por el fabricante, comprobar que los datos y ajustes ya no están accesibles desde la interfaz
+    evidencia_registrada: [procedimiento_seguido, resultado_observado_en_interfaz, instrucciones_del_fabricante, operador, fecha]
+    resultados:
+      cumple: No demostrable de forma concluyente; la comprobación en interfaz no prueba el borrado seguro de la memoria
+      no_cumple: Tras el restablecimiento siguen accesibles datos o ajustes del usuario
+      sin_evidencia_suficiente: El restablecimiento no se pudo completar o el resultado no es interpretable
+      requiere_evidencia_documental: Resultado habitual; el fabricante debe aportar la descripción del borrado y de su alcance
+    no_demuestra: Borrado seguro y permanente a nivel de memoria; solo lo observable en la interfaz
+    casos_validacion:
+      conforme: No aplica de forma concluyente; caso documental
+      no_conforme: Dispositivo que conserva credenciales de red tras el restablecimiento
+      inconcluso: Restablecimiento interrumpido; interfaz que no permite comprobar el resultado
+
+  # ------------------------------------------------------------------ DOCUMENTALES
+
+  - id: CRIBA-C14
+    titulo: Periodo de soporte publicado
+    requisitos_cra: [CRA-I.2c, CRA-II.8]
+    etsi: ["5.3-13"]
+    isvs: ["1.6.1"]
+    interfaz: ninguna
+    tipo_verificacion: documental
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Sin periodo declarado, el usuario no sabe hasta cuándo recibirá actualizaciones
+    comprobacion: [CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-DOC-FABRICANTE
+        descripcion: Se aporta documentación del fabricante o URL de la ficha del producto
+    evidencia_registrada: [documento_o_url, fragmento_relevante, fecha_de_consulta]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual. Si el fabricante aporta el periodo, se registra como evidencia aportada, no como cumplimiento
+      sin_evidencia_suficiente: Documento no accesible o sin referencia al periodo
+    no_demuestra: Que el periodo cumpla el mínimo legal ni que el fabricante lo respete
+    casos_validacion:
+      conforme: Ficha con periodo de soporte y fecha de fin
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Enlace roto; documento sin periodo
+
+  - id: CRIBA-C15
+    titulo: Gestión de actualizaciones (automáticas por defecto, aviso, aplazamiento y desactivación)
+    requisitos_cra: [CRA-I.2c]
+    etsi: ["5.3-4A", "5.3-4B", "5.3-5", "5.3-6A", "5.3-6B", "5.3-11"]
+    isvs: ["3.4.1-3.4.7 (por concretar)"]
+    interfaz: ninguna
+    tipo_verificacion: manual
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Sin actualizaciones fáciles el dispositivo queda con vulnerabilidades
+    comprobacion: [CHK-PROCEDIMIENTO-MANUAL, CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-ACCESO-INTERFAZ-O-DOC
+        descripcion: El operador dispone de la interfaz del dispositivo o de documentación del fabricante
+    procedimiento_manual: Comprobar en interfaz o documentación si hay actualización automática por defecto, aviso al usuario y opción de aplazar o desactivar
+    evidencia_registrada: [funciones_observadas, documento_o_captura, operador, fecha]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual. Lo observado se registra como evidencia aportada
+      sin_evidencia_suficiente: Interfaz o documentación no accesibles
+    no_demuestra: Que las actualizaciones funcionen o se publiquen. El considerando 56 excluye ciertos productos de la actualización automática
+    casos_validacion:
+      conforme: Documentación y interfaz coinciden en las funciones
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Función descrita pero no localizable en la interfaz
+
+  - id: CRIBA-C17
+    titulo: Registro de actividad de seguridad y posibilidad de desactivarlo
+    requisitos_cra: [CRA-I.2l]
+    etsi: ["5.10-1"]
+    isvs: ["1.4.1-1.4.7 (por concretar)", "2.2.4"]
+    interfaz: ninguna
+    tipo_verificacion: documental
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: baja
+      criterio: Útil para análisis posterior; sin efecto inmediato en la exposición
+    comprobacion: [CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-DOC-O-INTERFAZ
+        descripcion: Se aporta documentación del fabricante o el operador accede a la interfaz
+    evidencia_registrada: [documento_o_captura, funciones_de_registro_observadas, fecha]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual
+      sin_evidencia_suficiente: Documentación o interfaz no accesibles
+    no_demuestra: Que el registro sea completo ni protegido. ETSI 5.10-1 trata el examen de telemetría, no el registro interno
+    casos_validacion:
+      conforme: Documentación que describe el registro y cómo desactivarlo
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Registro mencionado sin detalle
+
+  - id: CRIBA-C18
+    titulo: Destinos de comunicación del dispositivo (minimización de datos)
+    requisitos_cra: [CRA-I.2g]
+    etsi: ["6-6", "5.8-3"]
+    isvs: ["1.3.14", "1.4.4", "2.3.4"]
+    interfaz: ip
+    tipo_verificacion: observacion_pasiva
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: baja
+      criterio: El inventario de destinos no permite concluir sobre minimización
+    comprobacion: [CHK-CAPTURA-TRAFICO]
+    precondiciones:
+      - id: PRE-CAPTURA-TRAFICO-USO-NORMAL
+        descripcion: Hay una captura de metadatos de tráfico (destinos, puertos, volumen) durante un periodo definido de uso normal
+    evidencia_registrada: [ventana_de_captura, destinos_distintos, puertos, volumen_por_destino, fecha]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual. Se emite un inventario de destinos que el fabricante debe justificar
+      sin_evidencia_suficiente: Captura insuficiente o sin tráfico
+    no_demuestra: Qué datos se envían ni si son necesarios. CRIBA no inspecciona el contenido. Las disposiciones ETSI 6-x dependen de funcionalidades del dispositivo
+    casos_validacion:
+      conforme: No aplica; el control solo emite inventario
+      no_conforme: No aplica; el control solo emite inventario
+      inconcluso: Ventana sin tráfico
+
+  - id: CRIBA-C19
+    titulo: Lista de materiales de software (SBOM) y gestión de componentes
+    requisitos_cra: [CRA-II.1]
+    etsi: ["5.2-3"]
+    isvs: ["1.2.1"]
+    interfaz: ninguna
+    tipo_verificacion: documental
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Sin SBOM no se pueden relacionar componentes con vulnerabilidades
+    comprobacion: [CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-SBOM-APORTADA
+        descripcion: El fabricante aporta la SBOM o una declaración sobre ella
+    evidencia_registrada: [documento_o_url, formato_declarado, fecha_de_consulta]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual. El fabricante no está obligado a hacer pública la SBOM (considerando 77)
+      sin_evidencia_suficiente: Documento no accesible
+    no_demuestra: Que la SBOM sea completa o esté actualizada
+    casos_validacion:
+      conforme: SBOM aportada en formato de uso común y legible por máquina
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Documento ilegible o en formato no reconocible
+
+  - id: CRIBA-C20
+    titulo: Corrección sin demora y difusión de actualizaciones de seguridad
+    requisitos_cra: [CRA-II.2, CRA-II.8]
+    etsi: ["5.2-2", "5.3-8", "5.3-11", "5.3-13"]
+    isvs: ["1.2.9", "1.6.3", "1.6.4", "3.4.1"]
+    interfaz: ninguna
+    tipo_verificacion: documental
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: media
+      criterio: Proceso del fabricante; no observable desde la red
+    comprobacion: [CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-POLITICA-ACTUALIZACIONES
+        descripcion: El fabricante aporta política de actualizaciones o historial de versiones
+    evidencia_registrada: [documento_o_url, fragmento_relevante, fecha_de_consulta]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual
+      sin_evidencia_suficiente: Documento no accesible
+    no_demuestra: Rapidez de la corrección ni gratuidad real. ETSI no trata la gratuidad; ISVS 1.6.3 sí
+    casos_validacion:
+      conforme: Política publicada con plazos y gratuidad durante el soporte
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Historial de versiones sin fechas
+
+  - id: CRIBA-C21
+    titulo: Pruebas y revisiones de seguridad periódicas
+    requisitos_cra: [CRA-II.3]
+    etsi: ["5.6-9"]
+    isvs: ["1.1.3", "1.2.8"]
+    interfaz: ninguna
+    tipo_verificacion: documental
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: baja
+      criterio: Equivalencia débil con ETSI e ISVS; proceso interno del fabricante
+    comprobacion: [CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-EVIDENCIA-PRUEBAS
+        descripcion: El fabricante aporta evidencia de pruebas o de su proceso
+    evidencia_registrada: [documento_o_url, fecha_de_consulta]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual
+      sin_evidencia_suficiente: Documento no accesible
+    no_demuestra: Eficacia ni periodicidad de las pruebas
+    casos_validacion:
+      conforme: Informe de pruebas o certificación aportado
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Referencia genérica a pruebas sin evidencia
+
+  - id: CRIBA-C22
+    titulo: Divulgación de vulnerabilidades corregidas
+    requisitos_cra: [CRA-II.4]
+    etsi: ["5.3-11"]
+    isvs: ["1.1.6"]
+    interfaz: ninguna
+    tipo_verificacion: documental
+    puede_demostrar_cumplimiento: false
+    prioridad_brecha:
+      nivel: baja
+      criterio: Información posterior a la corrección; sin efecto en la exposición actual
+    comprobacion: [CHK-ENTRADA-DOCUMENTAL]
+    precondiciones:
+      - id: PRE-AVISOS-SEGURIDAD
+        descripcion: Se aportan avisos de seguridad del fabricante o su URL
+    evidencia_registrada: [documento_o_url, fecha_de_consulta]
+    resultados:
+      requiere_evidencia_documental: Resultado habitual. Existe una excepción de retraso justificado por razones de seguridad
+      sin_evidencia_suficiente: Documento no accesible
+    no_demuestra: Que todas las vulnerabilidades corregidas se hayan divulgado
+    casos_validacion:
+      conforme: Página de avisos de seguridad con fechas
+      no_conforme: No aplica; la ausencia no basta para concluir incumplimiento
+      inconcluso: Avisos sin fecha o sin versiones afectadas
+
+# ---------------------------------------------------------------------------------------
+# Requisitos y aspectos que CRIBA no puede verificar (alcance: red IP, sin firmware, no intrusivo)
+# Estado en el informe: no_verificable. Aplicabilidad la decide el fabricante, no CRIBA.
+# ---------------------------------------------------------------------------------------
+
+requisitos_no_verificables:
+
+  - ref: CRA-I.1
+    aspecto: Nivel adecuado de ciberseguridad en función de los riesgos (marco general)
+    motivo: Es un criterio general que se concreta en los demás puntos, no un requisito comprobable por separado
+    fuente: PEC2_01, apartado 2
+
+  - ref: CRA-I.2f
+    aspecto: Integridad de datos, comandos, programas y configuración, con informe de corrupciones
+    motivo: Casi todo es interno al dispositivo (firmas, arranque seguro). El canal cifrado en tránsito se trata en C04, C10, C11 y C13, pero no equivale a integridad
+    fuente: PEC2_01 y PEC2_03
+
+  - ref: CRA-I.2h
+    aspecto: Disponibilidad de funciones esenciales y resiliencia ante denegación de servicio
+    motivo: Las pruebas de denegación de servicio son intrusivas y están excluidas del alcance
+    fuente: PEC2_01
+
+  - ref: CRA-I.2i
+    aspecto: Minimizar el impacto negativo del producto sobre otros servicios o redes
+    motivo: Sin equivalencia en ISVS y solo débil en ETSI; observación del tráfico con baja prioridad. Cambio propuesto en el paso 2, pendiente de confirmar
+    fuente: PEC2_03, apartado 4
+
+  - ref: CRA-I.2k
+    aspecto: Reducción del impacto de un incidente mediante mitigación de la explotación
+    motivo: Requiere análisis del firmware, excluido del alcance
+    fuente: PEC2_01
+
+  - ref: CRA-I.2d
+    aspecto: Informe de posibles accesos no autorizados
+    motivo: Función interna del dispositivo; no observable desde la red
+    fuente: PEC2_01
+
+  - ref: CRA-I.2d
+    aspecto: Protección frente a fuerza bruta (ETSI 5.1-5, ISVS 2.1.12)
+    motivo: Implica intentos repetidos de autenticación, prueba intrusiva
+    fuente: PEC2_02 y PEC2_03
+
+  - ref: CRA-I.2e
+    aspecto: Cifrado de datos almacenados
+    motivo: El cifrado en reposo no es verificable desde la red
+    fuente: PEC2_01
+
+  - ref: CRA-I.2e
+    aspecto: Validación y anclaje de certificados por el dispositivo (ISVS 4.1.3 y 4.1.5)
+    motivo: Exige interceptar la conexión del dispositivo
+    fuente: PEC2_03
+
+  - ref: CRA-II.7
+    aspecto: Firma de actualizaciones y autenticación frente al servidor de actualizaciones (ISVS 3.4.3, 3.4.10)
+    motivo: Exige análisis del firmware
+    fuente: PEC2_03
+
+  - ref: Alcance
+    aspecto: Capa radio Wi-Fi (cifrado de la red, WPS, punto de acceso temporal) y Bluetooth Low Energy
+    motivo: Fuera del alcance de la v1 (decisión del 10/10/2026). El dispositivo Wi-Fi se evalúa como dispositivo IP una vez en la red de pruebas
+    fuente: PEC2_11, apartado 8

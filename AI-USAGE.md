@@ -1,0 +1,16 @@
+# Uso de inteligencia artificial generativa en este repositorio
+
+Compromiso asumido en el plan de trabajo (PEC1, apartado 1.8): identificar en el repositorio qué partes se han desarrollado con apoyo de IA.
+
+Herramienta: Claude (Anthropic).
+
+| Parte | Apoyo de IA | Revisión por el estudiante |
+|---|---|---|
+| `matriz/criba_matriz_v0.3.yaml` | Conversión de la v0.2 al esquema 0.3 (identificadores de precondiciones, catálogo de comprobaciones, reglas de entrada) | Pendiente |
+| `src/criba/estados.py`, `matriz.py`, `motor.py`, `__main__.py` | Escritura del código | Pendiente |
+| `tests/` | Escritura de las pruebas | Pendiente |
+| `README.md`, este fichero | Redacción | Pendiente |
+
+Las decisiones de diseño (arquitectura dirigida por la matriz, alcance de red IP, cinco estados) son del estudiante. Todo el código se revisa, se prueba y se comprende antes de darlo por incorporado: la columna de revisión se actualiza cuando esto ocurre. El uso se declara en cada entrega y se comunica al director.
+
+| CLAUDE.md, docs/CONTEXTO_PEC3.md, src/criba/escaneo.py, catalogos.py, evaluadores.py, catalogos/*.yaml, tests/test_evaluadores.py | Claude (asistente) | Pendiente |
