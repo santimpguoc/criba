@@ -46,8 +46,9 @@ class Resultado:
     control_id: str
     estado: Estado
     regla: str
-    motivo: str
+    motivo: str  # clave de texto (ver textos.yaml); quien presenta el resultado la traduce con t(motivo, **motivo_params)
     precondiciones_fallidas: tuple[str, ...] = ()
+    motivo_params: Mapping[str, Any] = field(default_factory=dict)
 
 
 def evaluar(matriz: Matriz, control_id: str, senales: Senales) -> Resultado:
@@ -62,43 +63,43 @@ def evaluar(matriz: Matriz, control_id: str, senales: Senales) -> Resultado:
     comunes = matriz.ids_comunes_de(control)
     comunes_ok = bool(comunes) and all(senales.precondiciones.get(i, False) for i in comunes)
 
-    def res(estado: Estado | str, regla: str, motivo: str) -> Resultado:
-        return Resultado(control.id, Estado(estado), regla, motivo, fallidas)
+    def res(estado: Estado | str, regla: str, motivo: str, **params: Any) -> Resultado:
+        return Resultado(control.id, Estado(estado), regla, motivo, fallidas, params)
 
     # E: reglas de entrada del operador o del fabricante
     r = control.si_entrada_ausente
     if r and senales.entradas.get(r.entrada) is None:
-        return res(r.resultado, "E", f"No se aporta la entrada '{r.entrada}'")
+        return res(r.resultado, "E", "motor.input_absent", entrada=r.entrada)
     r = control.si_entrada_declarada
     if r and senales.entradas.get(r.entrada):
-        return res(r.resultado, "E", f"Se declara la entrada '{r.entrada}'")
+        return res(r.resultado, "E", "motor.input_declared", entrada=r.entrada)
 
     # 0: servicio ausente con escaneo válido
     if senales.servicio_presente is False and comunes_ok:
         if control.si_servicio_ausente is not None:
-            return res(control.si_servicio_ausente, "0", "Servicio ausente con el escaneo válido")
+            return res(control.si_servicio_ausente, "0", "motor.rule0")
         if control.puede_demostrar_cumplimiento:
-            return res(Estado.CUMPLE, "0", "Servicio ausente con el escaneo válido (valor por defecto)")
-        return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "0", "Servicio ausente, pero el control no puede demostrar cumplimiento")
+            return res(Estado.CUMPLE, "0", "motor.rule0_default")
+        return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "0", "motor.rule0_cannot_demonstrate")
 
     # 1: evidencia de incumplimiento
     if senales.incumplimiento:
-        return res(Estado.NO_CUMPLE, "1", "Hay evidencia de incumplimiento")
+        return res(Estado.NO_CUMPLE, "1", "motor.rule1")
 
     # 2: precondiciones de validez
     if fallidas:
-        return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "2", "Falla alguna precondición de validez")
+        return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "2", "motor.rule2")
 
     # 3: evidencia positiva
     if senales.evidencia_positiva and control.puede_demostrar_cumplimiento:
-        return res(Estado.CUMPLE, "3", "Evidencia positiva con la prueba válida")
+        return res(Estado.CUMPLE, "3", "motor.rule3")
 
     # 4: resto de casos
     if _termina_en_documental(control):
-        return res(Estado.REQUIERE_EVIDENCIA_DOCUMENTAL, "4", "Resultado habitual del control: evidencia aportada, no cumplimiento")
+        return res(Estado.REQUIERE_EVIDENCIA_DOCUMENTAL, "4", "motor.rule4_documentary")
     if senales.evidencia_positiva:
-        return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "4", "El control no puede demostrar cumplimiento desde la red")
-    return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "4", "Sin evidencia de incumplimiento ni evidencia positiva")
+        return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "4", "motor.rule4_network")
+    return res(Estado.SIN_EVIDENCIA_SUFICIENTE, "4", "motor.rule4_none")
 
 
 def _termina_en_documental(control: Control) -> bool:

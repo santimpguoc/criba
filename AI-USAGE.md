@@ -15,3 +15,5 @@ Las decisiones de diseño (arquitectura dirigida por la matriz, alcance de red I
 
 | CLAUDE.md, docs/CONTEXTO_PEC3.md, src/criba/escaneo.py, catalogos.py, evaluadores.py, catalogos/*.yaml, tests/test_evaluadores.py | Claude (asistente) | Pendiente |
 | src/criba/documental.py, dispositivo.py, informe.py, tests/test_documental.py, tests/test_informe.py | Claude (asistente) | Pendiente |
+| src/criba/ejecucion.py, COMANDOS.md, tests/test_ejecucion.py (y reescritura de __main__.py) | Claude (asistente) | Pendiente |
+| src/criba/i18n.py, config.py, textos.yaml, tests/test_i18n.py, tests/test_config.py, tests/aislar.py (y cambios en __main__, motor, informe, dispositivo, ejecucion) | Claude (asistente) | Pendiente; revisar las traducciones al inglés |

@@ -13,21 +13,9 @@ from typing import Any
 from .dispositivo import Dispositivo
 from .estados import ESTADOS_VALIDOS
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
+from .i18n import idioma_actual, t
 from .matriz import Matriz
 
-AVISO = (
-    "«Cumple» solo se emite con evidencia positiva observada. Los controles que solo detectan incumplimientos "
-    "(credenciales por defecto, versiones vulnerables conocidas) y los documentales o manuales no pueden dar «cumple» "
-    "desde este análisis: lo aportado se registra como evidencia aportada, no como cumplimiento."
-)
-
-ETIQUETAS = {
-    "cumple": "Cumple",
-    "no_cumple": "No cumple",
-    "sin_evidencia_suficiente": "Sin evidencia suficiente",
-    "no_verificable": "No verificable",
-    "requiere_evidencia_documental": "Requiere evidencia documental",
-}
 ORDEN_ESTADOS = ["no_cumple", "sin_evidencia_suficiente", "requiere_evidencia_documental", "no_verificable", "cumple"]
 
 
@@ -48,7 +36,7 @@ def construir_informe(matriz: Matriz, dispositivo: Dispositivo, ctx: Contexto, a
             "prioridad_brecha": c.prioridad,
             "estado": r.resultado.estado.value,
             "regla": r.resultado.regla,
-            "motivo": r.resultado.motivo,
+            "motivo": t(r.resultado.motivo, **r.resultado.motivo_params),
             "precondiciones_fallidas": list(r.resultado.precondiciones_fallidas),
             "evidencia": r.evidencia,
         })
@@ -64,7 +52,8 @@ def construir_informe(matriz: Matriz, dispositivo: Dispositivo, ctx: Contexto, a
         "resumen": resumen,
         "controles": controles,
         "sin_evaluador": pendientes,
-        "aviso": AVISO,
+        "idioma": idioma_actual(),
+        "aviso": t("report.notice"),
     }
 
 
@@ -84,21 +73,28 @@ def _evidencia_html(ev: Any) -> str:
 def a_html(inf: dict[str, Any]) -> str:
     d = inf["dispositivo"]
     resumen = "".join(
-        f"<li class='{e}'><b>{inf['resumen'][e]}</b> {_e(ETIQUETAS[e])}</li>" for e in ORDEN_ESTADOS
+        f"<li class='{e}'><b>{inf['resumen'][e]}</b> {_e(t('report.state.' + e))}</li>" for e in ORDEN_ESTADOS
     )
     filas = []
     for c in sorted(inf["controles"], key=lambda x: (ORDEN_ESTADOS.index(x["estado"]), x["control"])):
-        fallidas = f"<p>Precondiciones fallidas: {_e(', '.join(c['precondiciones_fallidas']))}</p>" if c["precondiciones_fallidas"] else ""
+        fallidas = (
+            f"<p>{_e(t('report.failed_preconditions', lista=', '.join(c['precondiciones_fallidas'])))}</p>"
+            if c["precondiciones_fallidas"] else ""
+        )
         filas.append(
             f"<details class='{c['estado']}'><summary><span class='id'>{_e(c['control'])}</span> {_e(c['titulo'])}"
-            f"<span class='est'>{_e(ETIQUETAS[c['estado']])}</span></summary>"
-            f"<p>{_e(c['motivo'])} <small>(regla {_e(c['regla'])}; prioridad {_e(c['prioridad_brecha'])}; "
-            f"tipo {_e(c['tipo_verificacion'])})</small></p>{fallidas}{_evidencia_html(c['evidencia'])}</details>"
+            f"<span class='est'>{_e(t('report.state.' + c['estado']))}</span></summary>"
+            f"<p>{_e(c['motivo'])} <small>({_e(t('report.rule'))} {_e(c['regla'])}; {_e(t('report.priority'))} "
+            f"{_e(c['prioridad_brecha'])}; {_e(t('report.type'))} {_e(c['tipo_verificacion'])})</small></p>"
+            f"{fallidas}{_evidencia_html(c['evidencia'])}</details>"
         )
-    pend = "".join(f"<li>{_e(p['control'])} — {_e(p['titulo'])}</li>" for p in inf["sin_evaluador"]) or "<li>Ninguno</li>"
+    pend = "".join(f"<li>{_e(p['control'])} — {_e(p['titulo'])}</li>" for p in inf["sin_evaluador"]) \
+        or f"<li>{_e(t('report.none'))}</li>"
+    si_no = lambda v: t("report.yes") if v else t("report.no")  # noqa: E731
+    titulo = t("report.title")
     return f"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Informe CRIBA — {_e(d['id'])}</title>
+<html lang="{_e(inf.get('idioma', 'es'))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{_e(titulo)} — {_e(d['id'])}</title>
 <style>
 :root{{--fg:#1d2330;--bg:#fff;--mut:#5b6475;--bd:#d9dde5;--no:#b3261e;--sin:#8a6100;--doc:#3b5bdb;--ok:#1b7f3b}}
 @media (prefers-color-scheme:dark){{:root{{--fg:#e7eaf0;--bg:#14171f;--mut:#a3abbb;--bd:#2b3140;--no:#ff8a80;--sin:#ffcc66;--doc:#9db4ff;--ok:#7fd99a}}}}
@@ -111,13 +107,13 @@ details.requiere_evidencia_documental{{border-left-color:var(--doc)}} details.cu
 summary{{cursor:pointer}} .id{{font-weight:600;margin-right:.4rem}} .est{{float:right;font-size:.85rem;color:var(--mut)}}
 table.ev{{border-collapse:collapse;font-size:.85rem;margin:.3rem 0}} table.ev th,table.ev td{{border:1px solid var(--bd);padding:.2rem .5rem;text-align:left;vertical-align:top}}
 </style></head><body>
-<h1>Informe CRIBA — {_e(d['nombre'] or d['id'])}</h1>
-<p class="meta">Dispositivo {_e(d['id'])} · {_e(d['ip'])} · {_e(d['tipo'])}<br>Matriz {_e(inf['version_matriz'])} · generado {_e(inf['generado_utc'])} UTC ·
-escaneo TCP: {'sí' if inf['escaneos']['tcp'] else 'no'} · UDP: {'sí' if inf['escaneos']['udp'] else 'no'}<br>
-Controles evaluados: {inf['cobertura']['evaluados']} de {inf['cobertura']['total']}</p>
+<h1>{_e(titulo)} — {_e(d['nombre'] or d['id'])}</h1>
+<p class="meta">{_e(t('report.device'))} {_e(d['id'])} · {_e(d['ip'])} · {_e(d['tipo'])}<br>{_e(t('report.matrix'))} {_e(inf['version_matriz'])} · {_e(t('report.generated'))} {_e(inf['generado_utc'])} UTC ·
+{_e(t('report.tcp_scan'))}: {_e(si_no(inf['escaneos']['tcp']))} · {_e(t('report.udp_scan'))}: {_e(si_no(inf['escaneos']['udp']))}<br>
+{_e(t('report.evaluated', n=inf['cobertura']['evaluados'], total=inf['cobertura']['total']))}</p>
 <p class="aviso">{_e(inf['aviso'])}</p>
 <ul class="res">{resumen}</ul>
 {''.join(filas)}
-<h2>Controles sin evaluador todavía (sin estado)</h2><ul>{pend}</ul>
+<h2>{_e(t('report.no_evaluator'))}</h2><ul>{pend}</ul>
 </body></html>
 """

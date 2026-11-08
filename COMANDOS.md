@@ -1,0 +1,67 @@
+# Órdenes de CRIBA (borrador para revisar)
+
+Se ejecutan con `python -m criba ORDEN`. **Los nombres de las órdenes y las opciones están siempre en inglés**; los textos de ayuda y
+los mensajes salen en el idioma configurado (castellano o inglés). Ayuda: `python -m criba help`.
+
+> **Requisito:** Nmap debe estar instalado (https://nmap.org/download). En Windows, instala también Npcap y abre la consola
+> **como administrador** para el escaneo UDP. Usa CRIBA solo con dispositivos propios o con autorización, en una red de pruebas.
+
+## Flujo habitual
+
+```powershell
+python -m criba new-device camara-01 --ip 192.168.1.20 --name "Mi cámara" --type videovigilancia
+python -m criba analyze camara-01
+```
+Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que aporte el fabricante o observes tú
+(C14 a C17, C19 a C22) se anota en `dispositivos\camara-01\aportaciones.yaml`; repite `report` para actualizarlo.
+
+## Lista de órdenes
+
+| Orden | Qué hace |
+|---|---|
+| `help` | Muestra la ayuda. Sin argumentos, `python -m criba` hace lo mismo. |
+| `new-device ID --ip IP --name N [--type T]` | Registra un dispositivo en `dispositivos/ID/`. Solo acepta IP privadas. |
+| `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Pide confirmación. |
+| `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos y aportaciones). No toca la red. |
+| `analyze ID` | `scan` y luego `report`. Si el escaneo falla, no genera informe. |
+| `commands ID` | Muestra los comandos de Nmap equivalentes, sin ejecutarlos. |
+| `evaluate` | Evaluación rápida sobre XML de Nmap, salida JSON (uso avanzado). |
+| `validate MATRIZ` | Comprueba que un fichero de matriz es correcto. |
+| `config [list\|get\|set\|path]` | Consulta o cambia la configuración (ver abajo). |
+
+`ID` puede ser el identificador (`camara-01`) o la ruta de la carpeta (`dispositivos\camara-01`).
+
+## Opciones de `scan` y `analyze`
+
+| Opción | Efecto |
+|---|---|
+| `--yes` | No pide confirmación. |
+| `--tcp-only`, `--udp-only` | Limita el escaneo a un protocolo. |
+| `--nmap RUTA` | Ruta a `nmap.exe` si CRIBA no lo encuentra (busca en el PATH y en `C:\Program Files (x86)\Nmap`). |
+| `--timeout SEGUNDOS` | Tiempo máximo por escaneo (3600 por defecto). |
+| `--matrix`, `--catalogs` | Otra matriz u otra carpeta de catálogos (por defecto, las del proyecto). |
+
+## Idioma y configuración
+
+```powershell
+python -m criba config list               # muestra los ajustes y dónde se guardan
+python -m criba config set language en    # cambia el idioma (es, en) y lo guarda
+python -m criba config get language
+python -m criba config path               # ruta del fichero de configuración
+```
+- El fichero es YAML. En Windows está en `%APPDATA%\CRIBA\config.yaml`; en otros sistemas, en `~/.config/criba/config.yaml`.
+  La variable de entorno `CRIBA_CONFIG` permite usar otro fichero.
+- `CRIBA_LANG=en` fuerza el idioma solo en esa ejecución (tiene prioridad sobre el fichero).
+- Hoy solo existe el ajuste `language`. Los nuevos ajustes se añaden en `CLAVES` de `src/criba/config.py`.
+- Los textos están en `src/criba/textos.yaml`, una entrada por mensaje con todas las traducciones. Para añadir un idioma: añadirlo a
+  `IDIOMAS` en `src/criba/i18n.py` y traducir cada clave; las pruebas fallan si falta alguna o si cambian los marcadores `{...}`.
+- **Sin traducir por ahora:** la matriz de controles (títulos y condiciones), los identificadores de evidencia, los catálogos y los
+  mensajes técnicos del validador de matriz. El informe usa el idioma configurado para su interfaz y los motivos, pero los títulos de
+  los controles salen en castellano.
+
+## Garantías de seguridad de la ejecución
+
+- Solo se escanea la IP privada guardada en `dispositivo.yaml`; no se acepta una IP suelta en la línea de órdenes.
+- Nmap se lanza sin shell, con argumentos fijos.
+- Siempre hay confirmación, salvo `--yes`.
+- El resultado solo se guarda si Nmap termina bien y el XML es válido y completo; un escaneo a medias nunca sustituye al anterior.

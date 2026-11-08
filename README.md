@@ -22,6 +22,7 @@ Versión en desarrollo (fase 3 del TFM).
 | Evaluadores documentales y manuales: C14 a C17, C19 a C22 | Hechos (a partir de `aportaciones.yaml`) |
 | Evaluadores por red restantes: C02 a C09, C11, C13, C18 | Pendientes |
 | Carpeta por dispositivo (`dispositivos/<id>/`) e informe JSON y HTML | Hechos |
+| Órdenes sencillas en inglés (`help`, `scan`, `analyze`) que ejecutan Nmap | Hechas; probadas con Nmap simulado, falta una prueba real |
 | Entorno de referencia (casos conforme, no conforme e inconcluso) | Pendiente |
 
 ## Cómo funciona
@@ -30,14 +31,14 @@ La matriz (`matriz/criba_matriz_v0.3.yaml`) es el contrato: define qué se compr
 
 Las comprobaciones devuelven observaciones; un evaluador por control las reduce a las señales que el motor entiende (`Senales`). Las condiciones de la sección `resultados` de la matriz siguen siendo texto para quien lee: la lógica ejecutable está en el motor y en esos evaluadores.
 
-## Flujo con un dispositivo
+## Flujo con un dispositivo (ver también `COMANDOS.md`)
 
 ```bash
-python -m criba nuevo-dispositivo cam1 --ip 192.168.1.20 --nombre "Cámara IP" --tipo videovigilancia
-python -m criba comandos --dispositivo dispositivos/cam1 --catalogos catalogos --nmap "C:\Program Files (x86)\Nmap\nmap.exe"
-# ejecutar los dos comandos de Nmap que imprime (UDP como administrador, con Npcap)
-# anotar lo aportado por el fabricante en dispositivos/cam1/aportaciones.yaml
-python -m criba informe dispositivos/cam1 --matriz matriz/criba_matriz_v0.3.yaml --catalogos catalogos
+python -m criba new-device cam1 --ip 192.168.1.20 --name "Cámara IP" --type videovigilancia
+python -m criba analyze cam1       # ejecuta Nmap (necesita Nmap instalado; UDP como administrador) y genera el informe
+# anotar lo aportado por el fabricante en dispositivos/cam1/aportaciones.yaml y repetir: python -m criba report cam1
+python -m criba help               # todas las órdenes; ver también COMANDOS.md
+python -m criba config set language en   # idioma de los textos (es, en); las órdenes son siempre en inglés
 ```
 
 Solo se aceptan IP privadas. La carpeta `dispositivos/` está en `.gitignore` porque los XML incluyen IP, MAC y banners.

@@ -24,16 +24,21 @@ observación pasiva 2 (C13, C18), comprobación externa 1 (C08), manual 2 (C15, 
 La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 tenía un mapa en línea con una coma que rompía el YAML.
 
 ## Hecho
-- Matriz v0.3, cargador y validador (`matriz.py`), motor (`motor.py`), 100 pruebas en verde.
+- Matriz v0.3, cargador y validador (`matriz.py`), motor (`motor.py`), 153 pruebas en verde.
 - Escaneo: lector de XML de Nmap, precondiciones TCP y UDP, constructor de comandos (`escaneo.py`).
 - Catálogos YAML en borrador (`catalogos/`) y evaluadores de C01, C10 y C12 (`evaluadores.py`).
 - CLI: `validar`, `evaluar`, `comandos`, `nuevo-dispositivo`, `informe`.
 - Corrección (7 nov): un servicio con `method="table"` en el XML de Nmap no cuenta como identificado. Falta confirmarlo con un XML real.
 - Evaluadores documentales y manuales (C14 a C17, C19 a C22) a partir de `dispositivos/<id>/aportaciones.yaml`. Nunca dan cumple.
 - Carpeta por dispositivo, solo IP privadas, e informe JSON y HTML (los controles sin evaluador salen aparte, sin estado).
+- Órdenes en inglés (`help`, `scan`, `analyze`, `report`, `commands`, `new-device`, `evaluate`, `validate`, `config`).
+- Textos multiidioma (es, en) en `src/criba/textos.yaml`; idioma configurable con `config set language` y guardado en un fichero de configuración del usuario (`config.py`). La matriz y las evidencias siguen en castellano.
+- `scan` y `analyze`: CRIBA ejecuta Nmap (solo IP privada registrada, sin shell, con confirmación). Probado solo con Nmap simulado; falta una prueba real en Windows. Ver `COMANDOS.md`.
+- Dispositivo real probado: `camara-01` (Mi 360° Camera 1080p, MJSXJ10CM, firmware 4.5.6_0448). TCP y UDP (161, 5683) todo cerrado; aportaciones de C15, C16 y C22 anotadas. Datos locales, no se suben.
 - Repositorio en GitHub (santimpguoc/criba), se trabaja en la rama `dev`; `main` al final.
 
 ## Pendiente
+0. Probar `analizar` de verdad en Windows (con Nmap real) y corregir lo que falle.
 1. **Escaneo real** de un dispositivo de referencia en red aislada (Santi ya tiene Nmap y Python en Windows; Npcap para UDP y -sS). Contrastar los XML reales con los de las pruebas y los nombres de servicio de los catálogos.
 2. Evaluadores por red restantes: C02 a C09, C11, C13 y C18. C03 y C07 nunca devuelven cumple desde la red.
 3. Informe: añadir la evidencia que pide cada control en `evidencia_registrada`, y una vista comparativa de varios dispositivos.

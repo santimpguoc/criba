@@ -10,12 +10,13 @@ frente a 22 controles derivados del Cyber Resilience Act, ETSI EN 303 645 e ISVS
 - Cinco estados: cumple, no_cumple, sin_evidencia_suficiente, no_verificable, requiere_evidencia_documental.
   "cumple" exige evidencia positiva. C03 (credenciales por defecto) y C07 (versiones vulnerables conocidas) nunca llegan a cumple desde la red.
 - Un incumplimiento observado gana aunque falle una precondición. Una precondición que falta cuenta como fallida.
-- CRIBA no ejecuta Nmap por su cuenta: imprime comandos (`python -m criba comandos`) y lee los XML. Solo contra dispositivos propios, en red aislada.
+- CRIBA ejecuta Nmap (`scan`, `analyze`) solo contra la IP privada de un dispositivo registrado, sin shell, con confirmación y guardando el XML solo si el escaneo es válido (`ejecucion.py`). `commands` imprime las órdenes equivalentes. Solo contra dispositivos propios, en red de pruebas.
+- Las órdenes y opciones de la CLI están siempre en inglés. Todo texto para el usuario va en `src/criba/textos.yaml` (es y en) y se obtiene con `t("clave", ...)`; nunca texto fijo en el código. El motor devuelve claves de texto, no frases. La configuración (idioma) vive en `config.py`; un ajuste nuevo es una entrada en `CLAVES`.
 - Los datos del dispositivo (banners, nombres de servicio) son entradas no fiables: se comparan, nunca se interpretan.
 
 ## Pruebas
 `PYTHONPATH=src python -m unittest discover -s tests` (en Windows PowerShell: `$env:PYTHONPATH="src"; python -m unittest discover -s tests`).
-Sin pytest. Cada regla nueva lleva su test, y conviene comprobar con una mutación (romper la regla a propósito) que el test falla.
+Sin pytest. Las pruebas que llaman a `main()` deben importar `aislar` (aísla la configuración del usuario). Cada regla nueva lleva su test, y conviene comprobar con una mutación (romper la regla a propósito) que el test falla.
 Los XML de Nmap de las pruebas son sintéticos; hay que contrastarlos con un escaneo real.
 
 ## Estilo

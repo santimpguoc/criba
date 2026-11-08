@@ -1,4 +1,5 @@
 import io
+import aislar  # noqa: F401  (aísla la configuración del usuario)
 import json
 import tempfile
 import unittest
@@ -44,6 +45,20 @@ class DispositivoTest(unittest.TestCase):
             with self.assertRaises(DispositivoInvalido):
                 crear_dispositivo(d, "camara-01", "192.168.1.20", "otra")
 
+    def test_se_puede_añadir_contenido_debajo_de_la_plantilla(self):
+        from criba.dispositivo import cargar_aportaciones
+        from criba.i18n import t
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "aportaciones.yaml").write_text(t("dev.template") + "\nCRIBA-C22:\n  aportado: true\n", encoding="utf-8")
+            self.assertEqual(cargar_aportaciones(d), {"CRIBA-C22": {"aportado": True}})
+
+    def test_yaml_roto_da_error_claro(self):
+        from criba.dispositivo import cargar_aportaciones
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "aportaciones.yaml").write_text("a: [\n", encoding="utf-8")
+            with self.assertRaises(DispositivoInvalido):
+                cargar_aportaciones(d)
+
     def test_plantilla_de_aportaciones_no_aporta_nada(self):
         with tempfile.TemporaryDirectory() as d:
             dis = crear_dispositivo(d, "x1", "192.168.1.2", "x")
@@ -88,21 +103,22 @@ class InformeTest(unittest.TestCase):
             raiz = str(Path(d) / "dispositivos")
             buf = io.StringIO()
             with redirect_stdout(buf):
-                self.assertEqual(main(["nuevo-dispositivo", "cam1", "--ip", "192.168.1.20", "--nombre", "Cámara", "--raiz", raiz]), 0)
-                self.assertEqual(main(["comandos", "--dispositivo", f"{raiz}/cam1", "--catalogos", str(RAIZ / "catalogos"),
+                self.assertEqual(main(["new-device", "cam1", "--ip", "192.168.1.20", "--name", "Cámara", "--root", raiz]), 0)
+                self.assertEqual(main(["commands", f"{raiz}/cam1", "--catalogs", str(RAIZ / "catalogos"),
                                        "--nmap", r"C:\\Program Files (x86)\\Nmap\\nmap.exe"]), 0)
-                self.assertEqual(main(["informe", f"{raiz}/cam1", "--matriz", str(RUTA_M), "--catalogos", str(RAIZ / "catalogos")]), 0)
+                self.assertEqual(main(["report", f"{raiz}/cam1", "--matrix", str(RUTA_M), "--catalogs", str(RAIZ / "catalogos")]), 0)
             salida = buf.getvalue()
             self.assertIn("192.168.1.20", salida)
             self.assertIn('"C:\\\\Program Files (x86)\\\\Nmap\\\\nmap.exe"', salida)
             self.assertTrue((Path(raiz) / "cam1" / "informe.json").is_file())
             self.assertTrue((Path(raiz) / "cam1" / "informe.html").is_file())
 
-    def test_cli_rechaza_ip_publica(self):
+    def test_cli_no_acepta_ips_sueltas(self):
         buf = io.StringIO()
         with redirect_stdout(buf):
-            rc = main(["comandos", "8.8.8.8", "--catalogos", str(RAIZ / "catalogos")])
+            rc = main(["commands", "8.8.8.8", "--catalogs", str(RAIZ / "catalogos")])
         self.assertEqual(rc, 1)
+        self.assertIn("new-device", buf.getvalue())
 
 
 if __name__ == "__main__":

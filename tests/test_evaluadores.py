@@ -1,4 +1,5 @@
 import io
+import aislar  # noqa: F401  (aísla la configuración del usuario)
 import json
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from criba.__main__ import main
 from criba.catalogos import cargar_catalogos
+from criba.dispositivo import crear_dispositivo
 from criba.escaneo import (
     expandir_puertos, leer_xml_nmap, precondiciones_tcp, precondiciones_udp, resumir_puertos,
 )
@@ -206,18 +208,22 @@ class CatalogosYCliTest(unittest.TestCase):
             t.write_text(xml(puertos=[(23, "open", "telnet")]), encoding="utf-8")
             buf = io.StringIO()
             with redirect_stdout(buf):
-                rc = main(["evaluar", "--matriz", str(RAIZ / "matriz" / "criba_matriz_v0.3.yaml"),
-                           "--catalogos", str(RAIZ / "catalogos"), "--tcp", str(t), "--control", "CRIBA-C01"])
+                rc = main(["evaluate", "--matrix", str(RAIZ / "matriz" / "criba_matriz_v0.3.yaml"),
+                           "--catalogs", str(RAIZ / "catalogos"), "--tcp", str(t), "--control", "CRIBA-C01"])
             self.assertEqual(rc, 0)
             self.assertEqual(json.loads(buf.getvalue())[0]["estado"], "no_cumple")
 
     def test_cli_comandos(self):
-        buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = main(["comandos", "192.168.50.10", "--catalogos", str(RAIZ / "catalogos")])
-        self.assertEqual(rc, 0)
-        self.assertIn("-p-", buf.getvalue())
-        self.assertIn("161,5683", buf.getvalue())
+        with tempfile.TemporaryDirectory() as d:
+            crear_dispositivo(d, "cam1", "192.168.50.10", "x")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = main(["commands", f"{d}/cam1", "--catalogs", str(RAIZ / "catalogos")])
+            self.assertEqual(rc, 0)
+            self.assertIn("-p-", buf.getvalue())
+            self.assertIn("161,5683", buf.getvalue())
+            self.assertIn("192.168.50.10", buf.getvalue())
+            self.assertNotIn(".tmp", buf.getvalue())
 
 
 if __name__ == "__main__":

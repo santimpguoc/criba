@@ -1,72 +1,102 @@
-"""Línea de órdenes.
+"""Command line of CRIBA. `python -m criba help` explains every command in the configured language.
 
-  python -m criba validar MATRIZ.yaml
-  python -m criba evaluar --matriz MATRIZ.yaml --catalogos DIR --tcp tcp.xml [--udp udp.xml] [--control CRIBA-C01 ...]
-  python -m criba comandos (OBJETIVO | --dispositivo DIR) --catalogos DIR [--nmap RUTA]
-  python -m criba nuevo-dispositivo ID --ip IP --nombre NOMBRE [--tipo TIPO]
-  python -m criba informe dispositivos/ID --matriz MATRIZ.yaml --catalogos DIR
-
-CRIBA no ejecuta Nmap: `comandos` imprime las órdenes que debe lanzar el operador contra su propio dispositivo
-de prueba, y `evaluar` lee los XML resultantes.
+Los nombres de las órdenes y de las opciones están siempre en inglés; los textos, en el idioma configurado
+(ver `config.py` e `i18n.py`).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import shlex
 import sys
-
-from .catalogos import CatalogoInvalido, cargar_catalogos
 from pathlib import Path
 
-from .dispositivo import DispositivoInvalido, cargar_dispositivo, contexto_de, crear_dispositivo, validar_ip_privada
-from .escaneo import comando_tcp, comando_udp, leer_fichero_nmap
+from . import config as cfg
+from .catalogos import CatalogoInvalido, cargar_catalogos
+from .dispositivo import (
+    RE_ID, DispositivoInvalido, cargar_dispositivo, contexto_de, crear_dispositivo,
+)
+from .ejecucion import NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, ordenes
+from .escaneo import leer_fichero_nmap
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
+from .i18n import fijar_idioma, t
 from .informe import a_html, construir_informe
 from .matriz import MatrizInvalida, cargar_matriz
 
+RAIZ_PAQUETE = Path(__file__).resolve().parents[2]
+RESPUESTAS_SI = ("s", "si", "sí", "y", "yes")
 
-def _cmd_validar(args) -> int:
-    try:
-        m = cargar_matriz(args.matriz)
-    except MatrizInvalida as ex:
-        print(f"Matriz no válida ({len(ex.errores)} errores):")
-        for e in ex.errores:
-            print(f"  - {e}")
-        return 1
-    print(f"Matriz {m.version} válida: {len(m.controles)} controles, {len(m.todas_las_precondiciones)} precondiciones")
+
+def _por_defecto(rel: str) -> str:
+    """Ruta a matriz/catálogos: la del directorio actual si existe; si no, la del repositorio."""
+    for base in (Path.cwd(), RAIZ_PAQUETE):
+        if (base / rel).exists():
+            return str(base / rel)
+    return rel
+
+
+def _matriz(args) -> str:
+    return args.matrix or _por_defecto("matriz/criba_matriz_v0.3.yaml")
+
+
+def _catalogos(args) -> str:
+    return args.catalogs or _por_defecto("catalogos")
+
+
+def _ruta_dispositivo(texto: str) -> Path:
+    """Acepta una ruta existente o solo el id (carpeta dentro de dispositivos/)."""
+    p = Path(texto)
+    if (p / "dispositivo.yaml").is_file():
+        return p
+    if RE_ID.match(texto):
+        return Path("dispositivos") / texto
+    raise DispositivoInvalido(t("cli.device_not_found", nombre=texto))
+
+
+def _error(msg) -> int:
+    print(t("cli.error", msg=msg))
+    return 1
+
+
+def _cmd_help(args) -> int:
+    print(t("help.text"))
     return 0
 
 
-def _cmd_evaluar(args) -> int:
+def _cmd_validate(args) -> int:
     try:
         m = cargar_matriz(args.matriz)
-        catalogos = cargar_catalogos(args.catalogos)
+    except MatrizInvalida as ex:
+        print(t("cli.matrix_invalid_n", n=len(ex.errores)))
+        for e in ex.errores:
+            print(f"  - {e}")
+        return 1
+    print(t("cli.matrix_valid", version=m.version, controles=len(m.controles), precondiciones=len(m.todas_las_precondiciones)))
+    return 0
+
+
+def _cmd_evaluate(args) -> int:
+    try:
+        m = cargar_matriz(_matriz(args))
         ctx = Contexto(
             tcp=leer_fichero_nmap(args.tcp) if args.tcp else None,
             udp=leer_fichero_nmap(args.udp) if args.udp else None,
-            catalogos=catalogos,
+            catalogos=cargar_catalogos(_catalogos(args)),
         )
     except MatrizInvalida as ex:
-        print("Matriz no válida:", *ex.errores, sep="\n  - ")
+        print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
     except (CatalogoInvalido, ValueError, OSError) as ex:
-        print(f"Error: {ex}")
-        return 1
-    ids = args.control or sorted(EVALUADORES)
+        return _error(ex)
     salida = []
-    for cid in ids:
+    for cid in args.control or sorted(EVALUADORES):
         try:
             r = evaluar_control(m, cid, ctx)
         except (KeyError, NotImplementedError) as ex:
-            print(f"Error: {ex}")
-            return 1
+            return _error(ex)
         salida.append({
-            "control": cid,
-            "estado": r.resultado.estado.value,
-            "regla": r.resultado.regla,
-            "motivo": r.resultado.motivo,
+            "control": cid, "estado": r.resultado.estado.value, "regla": r.resultado.regla,
+            "motivo": t(r.resultado.motivo, **r.resultado.motivo_params),
             "precondiciones_fallidas": list(r.resultado.precondiciones_fallidas),
             "evidencia": r.evidencia,
         })
@@ -74,105 +104,204 @@ def _cmd_evaluar(args) -> int:
     return 0
 
 
-def _cmd_comandos(args) -> int:
+def _plan(args):
+    d = cargar_dispositivo(_ruta_dispositivo(args.device))
+    cat = cargar_catalogos(_catalogos(args)).get("protocolos_sin_cifrar")
+    return d, (cat.puertos_udp if cat else frozenset())
+
+
+def _cmd_commands(args) -> int:
     try:
-        catalogos = cargar_catalogos(args.catalogos)
-        if args.dispositivo:
-            d = cargar_dispositivo(args.dispositivo)
-            objetivo, salida_tcp, salida_udp = d.ip, str(d.ruta_tcp), str(d.ruta_udp)
-        elif args.objetivo:
-            objetivo, salida_tcp, salida_udp = validar_ip_privada(args.objetivo), args.salida_tcp, args.salida_udp
-        else:
-            print("Error: indica una IP o --dispositivo DIR")
-            return 1
+        d, puertos_udp = _plan(args)
     except (CatalogoInvalido, DispositivoInvalido, OSError) as ex:
-        print(f"Error: {ex}")
-        return 1
-    print("# Ejecutar solo contra un dispositivo propio, en una red aislada de pruebas.")
-    print("# En Windows, el escaneo UDP y -sS necesitan Npcap y una consola con privilegios.")
-    tcp = comando_tcp(objetivo, salida_tcp)
-    tcp[0] = args.nmap
-    print(" ".join(f'"{x}"' if " " in x else x for x in tcp))
-    cat = catalogos.get("protocolos_sin_cifrar")
-    if cat is None or not cat.puertos_udp:
-        print("# No hay lista de puertos UDP en los catálogos: el escaneo UDP no se puede generar.")
-        return 0
-    udp = comando_udp(objetivo, cat.puertos_udp, salida_udp)
-    udp[0] = args.nmap
-    print(" ".join(f'"{x}"' if " " in x else x for x in udp))
+        return _error(ex)
+    print(t("cli.commands_header").rstrip("\n"))
+    for _, o, _ in ordenes(args.nmap or "nmap", d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp):
+        o = [x[:-4] if x.endswith(".tmp") else x for x in o]
+        print(" ".join(f'"{x}"' if " " in x else x for x in o))
     return 0
 
 
-def _cmd_nuevo(args) -> int:
+def _cmd_scan(args) -> int:
     try:
-        d = crear_dispositivo(args.raiz, args.id, args.ip, args.nombre, args.tipo)
-    except (DispositivoInvalido, OSError) as ex:
-        print(f"Error: {ex}")
+        d, puertos_udp = _plan(args)
+        nmap = localizar_nmap(args.nmap)
+    except (NmapNoEncontrado, CatalogoInvalido, DispositivoInvalido, OSError) as ex:
+        return _error(ex)
+    lista = ordenes(nmap, d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp, tcp=not args.udp_only, udp=not args.tcp_only)
+    if not lista:
+        print(t("cli.nothing_to_scan"))
         return 1
-    print(f"Creado {d.ruta}. Rellena {d.ruta / 'aportaciones.yaml'} cuando tengas documentación del fabricante.")
-    return 0
+    print(t("cli.device_line", id=d.id, nombre=d.nombre, ip=d.ip))
+    print(t("cli.will_run", protocolos=" / ".join(p.upper() for p, _, _ in lista)))
+    print(t("cli.own_devices_only"))
+    if any(p == "udp" for p, _, _ in lista) and not es_administrador():
+        print(t("cli.udp_admin_warning"))
+    if not args.yes and input(t("cli.confirm")).strip().lower() not in RESPUESTAS_SI:
+        print(t("cli.cancelled"))
+        return 1
+    fallos = 0
+    for proto, orden, destino in lista:
+        print("\n" + t("cli.scan_header", proto=proto.upper()))
+        ok, msg, _ = ejecutar_escaneo(orden, destino, proto, tiempo_maximo=args.timeout)
+        if ok:
+            print(t("cli.saved", ruta=destino))
+        else:
+            print(t("cli.scan_error", proto=proto.upper(), msg=msg))
+            fallos += 1
+    return 1 if fallos else 0
 
 
-def _cmd_informe(args) -> int:
+def _cmd_report(args) -> int:
     try:
-        m = cargar_matriz(args.matriz)
-        d = cargar_dispositivo(args.dispositivo)
-        ctx = contexto_de(d, cargar_catalogos(args.catalogos))
+        m = cargar_matriz(_matriz(args))
+        d = cargar_dispositivo(_ruta_dispositivo(args.device))
+        ctx = contexto_de(d, cargar_catalogos(_catalogos(args)))
     except MatrizInvalida as ex:
-        print("Matriz no válida:", *ex.errores, sep="\n  - ")
+        print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
     except (CatalogoInvalido, DispositivoInvalido, ValueError, OSError) as ex:
-        print(f"Error: {ex}")
-        return 1
+        return _error(ex)
     inf = construir_informe(m, d, ctx)
-    destino = Path(args.salida) if args.salida else d.ruta
+    destino = Path(getattr(args, "output", None) or d.ruta)
     destino.mkdir(parents=True, exist_ok=True)
     (destino / "informe.json").write_text(json.dumps(inf, ensure_ascii=False, indent=2), encoding="utf-8")
     (destino / "informe.html").write_text(a_html(inf), encoding="utf-8")
-    print(f"Informe en {destino}: {inf['cobertura']['evaluados']}/{inf['cobertura']['total']} controles evaluados")
+    print("\n" + t("cli.report_done", ruta=destino, n=inf["cobertura"]["evaluados"], total=inf["cobertura"]["total"]))
     print("  " + ", ".join(f"{k}: {v}" for k, v in inf["resumen"].items() if v))
+    print("  " + t("cli.open_hint", ruta=destino / "informe.html"))
     return 0
 
 
+def _cmd_analyze(args) -> int:
+    rc = _cmd_scan(args)
+    if rc != 0:
+        print("\n" + t("cli.no_report"))
+        return rc
+    return _cmd_report(args)
+
+
+def _cmd_new_device(args) -> int:
+    try:
+        d = crear_dispositivo(args.root, args.id, args.ip, args.name, args.type)
+    except (DispositivoInvalido, OSError) as ex:
+        return _error(ex)
+    print(t("cli.device_created", ruta=d.ruta, aportaciones=d.ruta / "aportaciones.yaml"))
+    return 0
+
+
+def _cmd_config(args) -> int:
+    accion = args.accion or "list"
+    if accion == "path":
+        print(t("cli.config_path", ruta=cfg.ruta_config()))
+        return 0
+    efectiva = cfg.cargar()
+    if accion == "list":
+        for k, c in cfg.CLAVES.items():
+            print(t("cli.config_list_line", clave=k, valor=efectiva[k], valores=", ".join(map(str, c.valores))))
+        print(t("cli.config_path", ruta=cfg.ruta_config()))
+        return 0
+    if args.clave not in cfg.CLAVES:
+        return _error(t("cli.config_unknown_key", clave=args.clave, claves=", ".join(cfg.CLAVES)))
+    if accion == "get":
+        print(efectiva[args.clave])
+        return 0
+    try:
+        ruta = cfg.establecer(args.clave, args.valor)
+    except ValueError:
+        return _error(t("cli.config_bad_value", clave=args.clave, valor=args.valor,
+                        valores=", ".join(map(str, cfg.CLAVES[args.clave].valores))))
+    except (cfg.ConfigInvalida, OSError) as ex:
+        return _error(ex)
+    if args.clave == "language":
+        fijar_idioma(args.valor)
+    print(t("cli.config_set", clave=args.clave, valor=args.valor, ruta=ruta))
+    return 0
+
+
+def _arrancar_idioma() -> None:
+    """Fija el idioma desde la configuración. Una configuración rota no impide usar la herramienta."""
+    try:
+        fijar_idioma(cfg.cargar()["language"])
+    except cfg.ConfigInvalida as ex:
+        print(t("cli.config_broken", msg=ex))
+
+
+def _construir_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="criba", add_help=False)
+    sub = parser.add_subparsers(dest="orden")
+
+    def nuevo(nombre, clave):
+        return sub.add_parser(nombre, help=t(clave), description=t(clave))
+
+    def comunes(p, escaneo=False):
+        p.add_argument("--matrix", help=t("opt.matrix"))
+        p.add_argument("--catalogs", help=t("opt.catalogs"))
+        if escaneo:
+            p.add_argument("--yes", action="store_true", help=t("opt.yes"))
+            p.add_argument("--tcp-only", action="store_true", help=t("opt.tcp_only"))
+            p.add_argument("--udp-only", action="store_true", help=t("opt.udp_only"))
+            p.add_argument("--nmap", help=t("opt.nmap"))
+            p.add_argument("--timeout", type=int, default=3600, help=t("opt.timeout"))
+
+    nuevo("help", "cmd.help")
+    v = nuevo("validate", "cmd.validate")
+    v.add_argument("matriz")
+
+    e = nuevo("evaluate", "cmd.evaluate")
+    comunes(e)
+    e.add_argument("--tcp", help=t("opt.tcp"))
+    e.add_argument("--udp", help=t("opt.udp"))
+    e.add_argument("--control", action="append", help=t("opt.control"))
+
+    c = nuevo("commands", "cmd.commands")
+    c.add_argument("device")
+    comunes(c)
+    c.add_argument("--nmap", help=t("opt.nmap"))
+
+    for nombre, clave in (("scan", "cmd.scan"), ("analyze", "cmd.analyze")):
+        x = nuevo(nombre, clave)
+        x.add_argument("device")
+        comunes(x, escaneo=True)
+
+    r = nuevo("report", "cmd.report")
+    r.add_argument("device")
+    comunes(r)
+    r.add_argument("--output", help=t("opt.output"))
+
+    n = nuevo("new-device", "cmd.new_device")
+    n.add_argument("id")
+    n.add_argument("--ip", required=True, help=t("opt.ip"))
+    n.add_argument("--name", required=True, help=t("opt.name"))
+    n.add_argument("--type", default="", help=t("opt.type"))
+    n.add_argument("--root", default="dispositivos", help=t("opt.root"))
+
+    k = nuevo("config", "cmd.config")
+    ks = k.add_subparsers(dest="accion")
+    ks.add_parser("list", help=t("cmd.config_list"))
+    ks.add_parser("path", help=t("cmd.config_path"))
+    kg = ks.add_parser("get", help=t("cmd.config_get"))
+    kg.add_argument("clave")
+    kset = ks.add_parser("set", help=t("cmd.config_set"))
+    kset.add_argument("clave")
+    kset.add_argument("valor")
+    return parser
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="criba")
-    sub = parser.add_subparsers(dest="orden", required=True)
-
-    v = sub.add_parser("validar", help="Valida un fichero de matriz sin tocar la red")
-    v.add_argument("matriz", help="Ruta al YAML de la matriz")
-
-    e = sub.add_parser("evaluar", help="Evalúa controles a partir de salidas XML de Nmap")
-    e.add_argument("--matriz", required=True)
-    e.add_argument("--catalogos", required=True)
-    e.add_argument("--tcp", help="XML (-oX) del escaneo TCP")
-    e.add_argument("--udp", help="XML (-oX) del escaneo UDP")
-    e.add_argument("--control", action="append", help="Id de control; repetible. Por defecto, todos los implementados")
-
-    c = sub.add_parser("comandos", help="Imprime las órdenes de Nmap que debe lanzar el operador")
-    c.add_argument("objetivo", nargs="?", help="IP privada del dispositivo bajo prueba")
-    c.add_argument("--dispositivo", help="Carpeta dispositivos/<id>: usa su IP y deja los XML en ella")
-    c.add_argument("--nmap", default="nmap", help="Ruta a nmap.exe si no está en el PATH")
-    c.add_argument("--catalogos", required=True)
-    c.add_argument("--salida-tcp", default="tcp.xml")
-    c.add_argument("--salida-udp", default="udp.xml")
-
-    n = sub.add_parser("nuevo-dispositivo", help="Crea la carpeta de un dispositivo bajo prueba")
-    n.add_argument("id", help="Identificador corto: minúsculas, números, - o _")
-    n.add_argument("--ip", required=True, help="IP privada del dispositivo")
-    n.add_argument("--nombre", required=True)
-    n.add_argument("--tipo", default="")
-    n.add_argument("--raiz", default="dispositivos")
-
-    i = sub.add_parser("informe", help="Evalúa un dispositivo y escribe informe.json e informe.html")
-    i.add_argument("dispositivo", help="Carpeta dispositivos/<id>")
-    i.add_argument("--matriz", required=True)
-    i.add_argument("--catalogos", required=True)
-    i.add_argument("--salida", help="Carpeta de salida (por defecto, la del dispositivo)")
-
-    args = parser.parse_args(argv)
+    _arrancar_idioma()
+    try:
+        args = _construir_parser().parse_args(argv)
+    except SystemExit as ex:
+        print("\n" + t("cli.unknown_command"))
+        return int(ex.code or 2)
+    if not args.orden:
+        print(t("help.text"))
+        return 0
     return {
-        "validar": _cmd_validar, "evaluar": _cmd_evaluar, "comandos": _cmd_comandos,
-        "nuevo-dispositivo": _cmd_nuevo, "informe": _cmd_informe,
+        "help": _cmd_help, "validate": _cmd_validate, "evaluate": _cmd_evaluate, "commands": _cmd_commands,
+        "scan": _cmd_scan, "analyze": _cmd_analyze, "report": _cmd_report, "new-device": _cmd_new_device,
+        "config": _cmd_config,
     }[args.orden](args)
 
 
