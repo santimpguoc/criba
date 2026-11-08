@@ -1,11 +1,11 @@
 # Contexto de la PEC3 y estado del trabajo (traspaso a Claude Code en VS Code)
 
-Fecha del traspaso: 7 de noviembre de 2026.
+Fecha del traspaso: 7 de noviembre de 2026. Última actualización: 8 de noviembre.
 
 ## Qué es la PEC3
 Fase de implementación. Según el plan de la PEC1: red de pruebas preparada, primera versión funcional de CRIBA (código y documentación)
 y primera versión de la memoria con el capítulo 2 completo. Tareas T3.1 a T3.6, 80 h.
-Entrega: el plan decía 1 de diciembre de 2026, pero el enunciado pegado decía "4 nov". **Santi debe confirmarlo en el aula.**
+Entrega: **1 de diciembre de 2026** (confirmada por Santi el 8 de noviembre; el enunciado pegado decía "4 nov", que no es la fecha).
 Siguientes hitos: PEC4 el 7 de enero de 2027; defensa del 18 al 22 de enero.
 
 ## Arquitectura (PEC2, apartado 2.4)
@@ -36,11 +36,13 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 - Textos multiidioma (es, en) en `src/criba/textos.yaml`; idioma configurable con `config set language` y guardado en un fichero de configuración del usuario (`config.py`). La matriz y las evidencias siguen en castellano.
 - `scan` y `analyze`: CRIBA ejecuta Nmap (solo IP privada registrada, sin shell, con confirmación). Probado solo con Nmap simulado; falta una prueba real en Windows. Ver `COMANDOS.md`.
 - Dispositivo real probado: `camara-01` (Mi 360° Camera 1080p, MJSXJ10CM, firmware 4.5.6_0448). TCP y UDP (161, 5683) todo cerrado; aportaciones de C15, C16 y C22 anotadas. Datos locales, no se suben.
+- Prueba real de `analyze` en Windows (8 nov): funciona con Nmap 7.993. Dispositivo de prueba `vm-prueba` (VM de VirtualBox, Ubuntu, red solo anfitrión 192.168.56.101) con FTP, SSH y Telnet abiertos: C01 no_cumple, C10 y C12 cumple. Los nombres de servicio (`ftp`, `ssh`, `telnet`, `method="probed"`) coinciden con los catálogos. `method="table"` sigue sin verse en un XML real.
+- Hallazgos de la prueba: (1) el comando TCP lleva `--unprivileged`, porque en Windows Nmap daba por caído un host en adaptador puente; (2) el UDP con paquetes crudos no ve una VM en adaptador puente del propio equipo (hipótesis confirmada al pasar a solo anfitrión); (3) CRIBA avisa cuando Nmap da el host por caído; (4) un UDP con host caído ya no cuenta como evidencia (`PRE-UDP-COMPLETO` exige `host_arriba`): interpretación mía, a confirmar con el director.
+- Gestión de dispositivos hecha: `device list|show|set|remove` y campos fabricante, modelo, firmware.
 - Repositorio en GitHub (santimpguoc/criba), se trabaja en la rama `dev`; `main` al final.
 
 ## Pendiente
-0. Probar `analizar` de verdad en Windows (con Nmap real) y corregir lo que falle.
-1. **Escaneo real** de un dispositivo de referencia en red aislada (Santi ya tiene Nmap y Python en Windows; Npcap para UDP y -sS). Contrastar los XML reales con los de las pruebas y los nombres de servicio de los catálogos.
+1. Contrastar un XML real con `method="table"` y más nombres de servicio (la VM solo cubre ftp, ssh y telnet).
 2. Evaluadores por red restantes: C02 a C09, C11, C13 y C18. C03 y C07 nunca devuelven cumple desde la red.
 3. Informe: añadir la evidencia que pide cada control en `evidencia_registrada`, y una vista comparativa de varios dispositivos.
 4. Entorno de referencia (Santi puede usar VirtualBox).
@@ -48,6 +50,7 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 6. Memoria de la PEC3: capítulo 2 completo y descripción de la implementación.
 
 ## Decisiones abiertas (confirmar con el director)
+- UDP con host caído = sin evidencia (ver arriba).
 - Puertos `filtered` y `open|filtered` hacen no concluyente el escaneo (más estricto que el texto de la matriz).
 - Lista de puertos UDP: no existe en la matriz; propuesta 161 y 5683 en `catalogos/protocolos_sin_cifrar.yaml`.
 - Catálogos de C01, C10 y C12 son borradores y sus nombres de servicio no están contrastados con Nmap.
