@@ -46,7 +46,10 @@ def construir_informe(matriz: Matriz, dispositivo: Dispositivo, ctx: Contexto, a
     return {
         "generado_utc": ahora.replace(microsecond=0).isoformat(),
         "version_matriz": matriz.version,
-        "dispositivo": {"id": dispositivo.id, "nombre": dispositivo.nombre, "ip": dispositivo.ip, "tipo": dispositivo.tipo},
+        "dispositivo": {
+            "id": dispositivo.id, "nombre": dispositivo.nombre, "ip": dispositivo.ip, "tipo": dispositivo.tipo,
+            "fabricante": dispositivo.fabricante, "modelo": dispositivo.modelo, "firmware": dispositivo.firmware,
+        },
         "escaneos": {"tcp": ctx.tcp is not None, "udp": ctx.udp is not None},
         "cobertura": {"evaluados": len(controles), "total": len(matriz.controles)},
         "resumen": resumen,
@@ -92,6 +95,10 @@ def a_html(inf: dict[str, Any]) -> str:
         or f"<li>{_e(t('report.none'))}</li>"
     si_no = lambda v: t("report.yes") if v else t("report.no")  # noqa: E731
     titulo = t("report.title")
+    partes = [x for x in (d.get("fabricante"), d.get("modelo")) if x]
+    if d.get("firmware"):
+        partes.append(f"{t('report.firmware')} {d['firmware']}")
+    ficha = _e(" · ".join(partes)) + "<br>" if partes else ""
     return f"""<!doctype html>
 <html lang="{_e(inf.get('idioma', 'es'))}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{_e(titulo)} — {_e(d['id'])}</title>
@@ -108,7 +115,7 @@ summary{{cursor:pointer}} .id{{font-weight:600;margin-right:.4rem}} .est{{float:
 table.ev{{border-collapse:collapse;font-size:.85rem;margin:.3rem 0}} table.ev th,table.ev td{{border:1px solid var(--bd);padding:.2rem .5rem;text-align:left;vertical-align:top}}
 </style></head><body>
 <h1>{_e(titulo)} — {_e(d['nombre'] or d['id'])}</h1>
-<p class="meta">{_e(t('report.device'))} {_e(d['id'])} · {_e(d['ip'])} · {_e(d['tipo'])}<br>{_e(t('report.matrix'))} {_e(inf['version_matriz'])} · {_e(t('report.generated'))} {_e(inf['generado_utc'])} UTC ·
+<p class="meta">{_e(t('report.device'))} {_e(d['id'])} · {_e(d['ip'])} · {_e(d['tipo'])}<br>{ficha}{_e(t('report.matrix'))} {_e(inf['version_matriz'])} · {_e(t('report.generated'))} {_e(inf['generado_utc'])} UTC ·
 {_e(t('report.tcp_scan'))}: {_e(si_no(inf['escaneos']['tcp']))} · {_e(t('report.udp_scan'))}: {_e(si_no(inf['escaneos']['udp']))}<br>
 {_e(t('report.evaluated', n=inf['cobertura']['evaluados'], total=inf['cobertura']['total']))}</p>
 <p class="aviso">{_e(inf['aviso'])}</p>

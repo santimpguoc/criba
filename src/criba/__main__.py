@@ -14,7 +14,8 @@ from pathlib import Path
 from . import config as cfg
 from .catalogos import CatalogoInvalido, cargar_catalogos
 from .dispositivo import (
-    RE_ID, DispositivoInvalido, cargar_dispositivo, contexto_de, crear_dispositivo,
+    CAMPOS_EDITABLES, RE_ID, DispositivoInvalido, actualizar_dispositivo, cargar_dispositivo, contexto_de,
+    crear_dispositivo, eliminar_dispositivo, listar_dispositivos,
 )
 from .ejecucion import NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, ordenes
 from .escaneo import leer_fichero_nmap
@@ -183,11 +184,51 @@ def _cmd_analyze(args) -> int:
 
 def _cmd_new_device(args) -> int:
     try:
-        d = crear_dispositivo(args.root, args.id, args.ip, args.name, args.type)
+        d = crear_dispositivo(args.root, args.id, args.ip, args.name, args.type, args.notes,
+                              args.manufacturer, args.model, args.firmware)
     except (DispositivoInvalido, OSError) as ex:
         return _error(ex)
     print(t("cli.device_created", ruta=d.ruta, aportaciones=d.ruta / "aportaciones.yaml"))
     return 0
+
+
+def _cmd_device(args) -> int:
+    accion = args.accion or "list"
+    raiz = getattr(args, "root", "dispositivos")
+    try:
+        if accion == "list":
+            lista, errores = listar_dispositivos(raiz)
+            if not lista and not errores:
+                print(t("cli.device_list_empty"))
+            for d in lista:
+                detalle = " ".join(x for x in (d.fabricante, d.modelo) if x)
+                print(f"{d.id:<20} {d.ip:<16} {d.nombre}" + (f"  [{d.tipo}]" if d.tipo else "") + (f"  ({detalle})" if detalle else ""))
+            for e in errores:
+                print(t("cli.device_list_skipped", msg=e))
+            return 0
+        ruta = _ruta_dispositivo(args.device)
+        if accion == "show":
+            d = cargar_dispositivo(ruta)
+            filas = [("id", d.id), ("name", d.nombre), ("ip", d.ip), ("type", d.tipo), ("manufacturer", d.fabricante),
+                     ("model", d.modelo), ("firmware", d.firmware), ("notes", d.notas), ("folder", str(d.ruta))]
+            for k, v in filas:
+                print(f"{t('dev.field.' + k) + ':':<14} {v}")
+            return 0
+        if accion == "set":
+            d, ip_cambiada = actualizar_dispositivo(ruta, args.campo, args.valor)
+            print(t("cli.device_updated", campo=args.campo, id=d.id, valor=args.valor))
+            if ip_cambiada:
+                print(t("cli.device_ip_changed"))
+            return 0
+        d = cargar_dispositivo(ruta)  # remove
+        if not args.yes and input(t("cli.device_remove_confirm", ruta=d.ruta)).strip().lower() not in RESPUESTAS_SI:
+            print(t("cli.cancelled"))
+            return 1
+        eliminar_dispositivo(ruta)
+        print(t("cli.device_removed", id=d.id))
+        return 0
+    except (DispositivoInvalido, OSError) as ex:
+        return _error(ex)
 
 
 def _cmd_config(args) -> int:
@@ -275,6 +316,23 @@ def _construir_parser() -> argparse.ArgumentParser:
     n.add_argument("--name", required=True, help=t("opt.name"))
     n.add_argument("--type", default="", help=t("opt.type"))
     n.add_argument("--root", default="dispositivos", help=t("opt.root"))
+    n.add_argument("--manufacturer", default="", help=t("opt.manufacturer"))
+    n.add_argument("--model", default="", help=t("opt.model"))
+    n.add_argument("--firmware", default="", help=t("opt.firmware"))
+    n.add_argument("--notes", default="", help=t("opt.notes"))
+
+    dv = nuevo("device", "cmd.device")
+    dvs = dv.add_subparsers(dest="accion")
+    dl = dvs.add_parser("list", help=t("cmd.device_list"))
+    dl.add_argument("--root", default="dispositivos", help=t("opt.root"))
+    dvs.add_parser("show", help=t("cmd.device_show")).add_argument("device")
+    ds = dvs.add_parser("set", help=t("cmd.device_set"))
+    ds.add_argument("device")
+    ds.add_argument("campo", metavar="field", choices=sorted(CAMPOS_EDITABLES))
+    ds.add_argument("valor", metavar="value")
+    dr = dvs.add_parser("remove", help=t("cmd.device_remove"))
+    dr.add_argument("device")
+    dr.add_argument("--yes", action="store_true", help=t("opt.yes"))
 
     k = nuevo("config", "cmd.config")
     ks = k.add_subparsers(dest="accion")
@@ -301,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     return {
         "help": _cmd_help, "validate": _cmd_validate, "evaluate": _cmd_evaluate, "commands": _cmd_commands,
         "scan": _cmd_scan, "analyze": _cmd_analyze, "report": _cmd_report, "new-device": _cmd_new_device,
-        "config": _cmd_config,
+        "config": _cmd_config, "device": _cmd_device,
     }[args.orden](args)
 
 

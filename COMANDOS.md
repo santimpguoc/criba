@@ -20,7 +20,11 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | Orden | Qué hace |
 |---|---|
 | `help` | Muestra la ayuda. Sin argumentos, `python -m criba` hace lo mismo. |
-| `new-device ID --ip IP --name N [--type T]` | Registra un dispositivo en `dispositivos/ID/`. Solo acepta IP privadas. |
+| `new-device ID --ip IP --name N [--type T] [--manufacturer F] [--model M] [--firmware V] [--notes X]` | Registra un dispositivo en `dispositivos/ID/`. Solo acepta IP privadas. |
+| `device list [--root R]` | Lista los dispositivos registrados (las carpetas ilegibles se avisan, no paran la lista). |
+| `device show ID` | Muestra todos los campos de un dispositivo. |
+| `device set ID CAMPO VALOR` | Cambia `name`, `type`, `ip`, `manufacturer`, `model`, `firmware` o `notes`. El `id` no se cambia. Si cambia la IP avisa de que los escaneos guardados son de la IP anterior. |
+| `device remove ID [--yes]` | Borra la carpeta del dispositivo (escaneos, aportaciones e informes) tras confirmar. Solo si contiene un `dispositivo.yaml` válido. |
 | `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Pide confirmación. |
 | `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos y aportaciones). No toca la red. |
 | `analyze ID` | `scan` y luego `report`. Si el escaneo falla, no genera informe. |

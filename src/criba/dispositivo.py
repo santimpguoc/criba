@@ -1,6 +1,6 @@
 """Carpeta de un dispositivo bajo prueba: `dispositivos/<id>/`.
 
-  dispositivo.yaml   id, nombre, ip, tipo, notas
+  dispositivo.yaml   id, nombre, ip, tipo, fabricante, modelo, firmware, notas
   tcp.xml, udp.xml   salidas de Nmap (-oX), si existen
   aportaciones.yaml  lo aportado por el fabricante o anotado por el operador (ver documental.py)
   informe.json/html  generados por `python -m criba informe`
@@ -11,8 +11,10 @@ Solo se aceptan IP privadas: CRIBA se usa contra dispositivos propios en redes d
 from __future__ import annotations
 
 import ipaddress
+import os
 import re
-from dataclasses import dataclass
+import shutil
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +26,11 @@ from .evaluadores import Contexto
 
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
-
+# Campo de la línea de órdenes (inglés) -> clave en dispositivo.yaml. El id no se puede cambiar.
+CAMPOS_EDITABLES = {
+    "name": "nombre", "type": "tipo", "ip": "ip", "manufacturer": "fabricante",
+    "model": "modelo", "firmware": "firmware", "notes": "notas",
+}
 
 class DispositivoInvalido(ValueError):
     pass
@@ -38,6 +44,9 @@ class Dispositivo:
     tipo: str
     notas: str
     ruta: Path
+    fabricante: str = ""
+    modelo: str = ""
+    firmware: str = ""
 
     @property
     def ruta_tcp(self) -> Path:
@@ -58,7 +67,19 @@ def validar_ip_privada(ip: str) -> str:
     return str(a)
 
 
-def crear_dispositivo(raiz: str | Path, id_: str, ip: str, nombre: str, tipo: str = "", notas: str = "") -> Dispositivo:
+def _guardar(d: Dispositivo) -> None:
+    meta = {
+        "id": d.id, "nombre": d.nombre, "ip": d.ip, "tipo": d.tipo, "fabricante": d.fabricante,
+        "modelo": d.modelo, "firmware": d.firmware, "notas": d.notas,
+    }
+    f = d.ruta / "dispositivo.yaml"
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(yaml.safe_dump(meta, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    os.replace(tmp, f)
+
+
+def crear_dispositivo(raiz: str | Path, id_: str, ip: str, nombre: str, tipo: str = "", notas: str = "",
+                      fabricante: str = "", modelo: str = "", firmware: str = "") -> Dispositivo:
     if not RE_ID.match(id_):
         raise DispositivoInvalido(t("dev.bad_id"))
     ip = validar_ip_privada(ip)
@@ -66,10 +87,46 @@ def crear_dispositivo(raiz: str | Path, id_: str, ip: str, nombre: str, tipo: st
     if ruta.exists():
         raise DispositivoInvalido(t("dev.exists", ruta=ruta))
     ruta.mkdir(parents=True)
-    meta = {"id": id_, "nombre": nombre, "ip": ip, "tipo": tipo, "notas": notas}
-    (ruta / "dispositivo.yaml").write_text(yaml.safe_dump(meta, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    d = Dispositivo(id_, nombre, ip, tipo, notas, ruta, fabricante, modelo, firmware)
+    _guardar(d)
     (ruta / "aportaciones.yaml").write_text(t("dev.template"), encoding="utf-8")
-    return Dispositivo(id_, nombre, ip, tipo, notas, ruta)
+    return d
+
+
+def actualizar_dispositivo(ruta: str | Path, campo: str, valor: str) -> tuple[Dispositivo, bool]:
+    """Cambia un campo. Devuelve (dispositivo, ip_cambiada). `campo` es el nombre de la línea de órdenes (inglés)."""
+    if campo not in CAMPOS_EDITABLES:
+        raise DispositivoInvalido(t("dev.bad_field", campo=campo, campos=", ".join(CAMPOS_EDITABLES)))
+    d = cargar_dispositivo(ruta)
+    clave = CAMPOS_EDITABLES[campo]
+    if clave == "ip":
+        valor = validar_ip_privada(valor)
+    nuevo = replace(d, **{clave: valor})
+    _guardar(nuevo)
+    return nuevo, clave == "ip" and valor != d.ip
+
+
+def listar_dispositivos(raiz: str | Path) -> tuple[list[Dispositivo], list[str]]:
+    """Dispositivos registrados en `raiz` y, aparte, los errores de las carpetas que no se pudieron leer."""
+    raiz = Path(raiz)
+    ok: list[Dispositivo] = []
+    errores: list[str] = []
+    if not raiz.is_dir():
+        return ok, errores
+    for sub in sorted(p for p in raiz.iterdir() if p.is_dir()):
+        if not (sub / "dispositivo.yaml").is_file():
+            continue
+        try:
+            ok.append(cargar_dispositivo(sub))
+        except DispositivoInvalido as e:
+            errores.append(str(e))
+    return ok, errores
+
+
+def eliminar_dispositivo(ruta: str | Path) -> None:
+    """Borra la carpeta de un dispositivo (con sus escaneos e informes). Solo si contiene un dispositivo.yaml válido."""
+    d = cargar_dispositivo(ruta)
+    shutil.rmtree(d.ruta)
 
 
 def cargar_dispositivo(ruta: str | Path) -> Dispositivo:
@@ -90,6 +147,9 @@ def cargar_dispositivo(ruta: str | Path) -> Dispositivo:
         tipo=str(raw.get("tipo", "")),
         notas=str(raw.get("notas", "")),
         ruta=ruta,
+        fabricante=str(raw.get("fabricante", "")),
+        modelo=str(raw.get("modelo", "")),
+        firmware=str(raw.get("firmware", "")),
     )
 
 

@@ -18,13 +18,14 @@ help.text:
       - Usa CRIBA solo con dispositivos tuyos o con autorización, en una red de pruebas.
 
     LO MÁS HABITUAL (tres pasos)
-      1. python -m criba new-device camara-01 --ip 192.168.1.20 --name "Mi cámara"
+      1. python -m criba new-device camara-01 --ip 192.168.1.20 --name "Mi cámara" --model MJSXJ10CM
       2. python -m criba analyze camara-01
       3. Abre dispositivos/camara-01/informe.html
 
     ÓRDENES
       help                  Muestra este texto.
-      new-device            Registra un dispositivo (id, IP privada, nombre).
+      new-device            Registra un dispositivo (id, IP privada, nombre, fabricante, modelo, firmware, notas).
+      device list|show|set|remove   Lista, muestra, edita o elimina dispositivos registrados.
       scan ID               Ejecuta Nmap (TCP y UDP) contra el dispositivo y guarda los resultados.
       report ID             Genera informe.json e informe.html con lo que haya (escaneos y aportaciones).
       analyze ID            Escanea y genera el informe, todo seguido.
@@ -61,13 +62,14 @@ help.text:
       - Use CRIBA only on devices you own or are authorised to test, on a test network.
 
     THE USUAL WAY (three steps)
-      1. python -m criba new-device camera-01 --ip 192.168.1.20 --name "My camera"
+      1. python -m criba new-device camera-01 --ip 192.168.1.20 --name "My camera" --model MJSXJ10CM
       2. python -m criba analyze camera-01
       3. Open dispositivos/camera-01/informe.html
 
     COMMANDS
       help                  Shows this text.
-      new-device            Registers a device (id, private IP, name).
+      new-device            Registers a device (id, private IP, name, manufacturer, model, firmware, notes).
+      device list|show|set|remove   Lists, shows, edits or removes registered devices.
       scan ID               Runs Nmap (TCP and UDP) against the device and saves the results.
       report ID             Builds informe.json and informe.html from what is available (scans and supplied evidence).
       analyze ID            Scans and builds the report, in one go.
@@ -357,6 +359,82 @@ dev.template:
     #   referencia: "..."
     # (same for CRIBA-C19, C20, C21 and C22)
 
+dev.bad_field:
+  es: "Campo no editable: '{campo}'. Disponibles: {campos}"
+  en: "Field cannot be edited: '{campo}'. Available: {campos}"
+cli.device_list_empty:
+  es: "No hay dispositivos registrados. Crea uno con: python -m criba new-device"
+  en: "No devices registered. Create one with: python -m criba new-device"
+cli.device_list_skipped:
+  es: "No se pudo leer: {msg}"
+  en: "Could not be read: {msg}"
+cli.device_updated:
+  es: "{campo} actualizado en {id}: {valor}"
+  en: "{campo} updated in {id}: {valor}"
+cli.device_ip_changed:
+  es: "Aviso: la IP ha cambiado; los escaneos guardados corresponden a la IP anterior. Repite el escaneo."
+  en: "Warning: the IP has changed; the saved scans belong to the previous IP. Run the scan again."
+cli.device_remove_confirm:
+  es: "Se borrará la carpeta {ruta} con sus escaneos, aportaciones e informes. ¿Continuar? [s/N] "
+  en: "The folder {ruta} will be deleted with its scans, supplied evidence and reports. Continue? [y/N] "
+cli.device_removed:
+  es: "Dispositivo {id} eliminado."
+  en: "Device {id} removed."
+dev.field.id:
+  es: "Identificador"
+  en: "Identifier"
+dev.field.name:
+  es: "Nombre"
+  en: "Name"
+dev.field.ip:
+  es: "IP"
+  en: "IP"
+dev.field.type:
+  es: "Tipo"
+  en: "Type"
+dev.field.manufacturer:
+  es: "Fabricante"
+  en: "Manufacturer"
+dev.field.model:
+  es: "Modelo"
+  en: "Model"
+dev.field.firmware:
+  es: "Firmware"
+  en: "Firmware"
+dev.field.notes:
+  es: "Notas"
+  en: "Notes"
+dev.field.folder:
+  es: "Carpeta"
+  en: "Folder"
+opt.manufacturer:
+  es: "Fabricante"
+  en: "Manufacturer"
+opt.model:
+  es: "Modelo"
+  en: "Model"
+opt.firmware:
+  es: "Versión de firmware"
+  en: "Firmware version"
+opt.notes:
+  es: "Notas libres"
+  en: "Free notes"
+cmd.device:
+  es: "Lista, muestra, edita o elimina dispositivos registrados"
+  en: "Lists, shows, edits or removes registered devices"
+cmd.device_list:
+  es: "Lista los dispositivos registrados"
+  en: "Lists the registered devices"
+cmd.device_show:
+  es: "Muestra todos los campos de un dispositivo"
+  en: "Shows every field of a device"
+cmd.device_set:
+  es: "Cambia un campo de un dispositivo"
+  en: "Changes a field of a device"
+cmd.device_remove:
+  es: "Elimina un dispositivo y su carpeta"
+  en: "Removes a device and its folder"
+
 motor.input_absent:
   es: "No se aporta la entrada '{entrada}'"
   en: "The input '{entrada}' is not supplied"
@@ -415,6 +493,9 @@ report.state.requiere_evidencia_documental:
 report.device:
   es: "Dispositivo"
   en: "Device"
+report.firmware:
+  es: "firmware"
+  en: "firmware"
 report.matrix:
   es: "Matriz"
   en: "Matrix"

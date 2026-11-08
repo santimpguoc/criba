@@ -13,7 +13,7 @@ from criba.i18n import IDIOMAS, fijar_idioma, idioma_actual, t, textos
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "criba"
 MARCADOR = re.compile(r"\{(\w+)\}")
-COMANDOS = ("help", "validate", "evaluate", "commands", "scan", "analyze", "report", "new-device", "config")
+COMANDOS = ("help", "validate", "evaluate", "commands", "scan", "analyze", "report", "new-device", "device", "config")
 
 
 def codigo_fuente() -> str:
@@ -51,7 +51,7 @@ class CatalogoTest(Base):
 
     def test_no_hay_textos_sin_usar(self):
         codigo = codigo_fuente()
-        sin_usar = [k for k in textos() if f'"{k}"' not in codigo and f"'{k}'" not in codigo and not k.startswith("report.state.")]
+        sin_usar = [k for k in textos() if f'"{k}"' not in codigo and f"'{k}'" not in codigo and not k.startswith(("report.state.", "dev.field."))]
         self.assertEqual(sin_usar, [])
 
     def test_los_estados_del_informe_estan_todos_traducidos(self):

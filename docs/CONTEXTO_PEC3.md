@@ -32,6 +32,7 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 - Evaluadores documentales y manuales (C14 a C17, C19 a C22) a partir de `dispositivos/<id>/aportaciones.yaml`. Nunca dan cumple.
 - Carpeta por dispositivo, solo IP privadas, e informe JSON y HTML (los controles sin evaluador salen aparte, sin estado).
 - Órdenes en inglés (`help`, `scan`, `analyze`, `report`, `commands`, `new-device`, `evaluate`, `validate`, `config`).
+- Gestión de dispositivos: `new-device` con fabricante, modelo, firmware y notas; `device list|show|set|remove`. El informe incluye esos campos.
 - Textos multiidioma (es, en) en `src/criba/textos.yaml`; idioma configurable con `config set language` y guardado en un fichero de configuración del usuario (`config.py`). La matriz y las evidencias siguen en castellano.
 - `scan` y `analyze`: CRIBA ejecuta Nmap (solo IP privada registrada, sin shell, con confirmación). Probado solo con Nmap simulado; falta una prueba real en Windows. Ver `COMANDOS.md`.
 - Dispositivo real probado: `camara-01` (Mi 360° Camera 1080p, MJSXJ10CM, firmware 4.5.6_0448). TCP y UDP (161, 5683) todo cerrado; aportaciones de C15, C16 y C22 anotadas. Datos locales, no se suben.
