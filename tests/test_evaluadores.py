@@ -167,6 +167,12 @@ class C10Test(unittest.TestCase):
     def test_udp_con_lista_incompleta(self):
         self.assertEqual(est("CRIBA-C10", ctx(xml(), xml("udp", "161"))), Estado.SIN_EVIDENCIA_SUFICIENTE)
 
+    def test_udp_con_host_caido_no_da_cumple(self):
+        # Caso real (7 nov): el UDP dio "host caído" y C10 salió cumple sin haber mirado ningún puerto.
+        u = xml("udp", "161,5683", host="down")
+        self.assertEqual(est("CRIBA-C10", ctx(xml(), u)), Estado.SIN_EVIDENCIA_SUFICIENTE)
+        self.assertEqual(est("CRIBA-C12", ctx(xml(), u)), Estado.SIN_EVIDENCIA_SUFICIENTE)
+
     def test_protocolo_propietario_sin_identificar(self):
         c = ctx(xml(puertos=[(7000, "open", "unknown")]), UDP_OK)
         self.assertEqual(est("CRIBA-C10", c), Estado.SIN_EVIDENCIA_SUFICIENTE)

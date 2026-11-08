@@ -193,7 +193,8 @@ def precondiciones_udp(udp: Escaneo | None, puertos_lista: frozenset[int]) -> di
     if udp is None or udp.protocolo != "udp" or not puertos_lista:
         return {"PRE-UDP-COMPLETO": False, "PRE-UDP-SERVICIOS-IDENTIFICADOS": False}
     return {
-        "PRE-UDP-COMPLETO": puertos_lista <= udp.pedidos and udp.terminado and udp.no_concluyentes == 0,
+        # Si el host no respondió en el escaneo UDP no se miró ningún puerto: no hay evidencia de ausencia.
+        "PRE-UDP-COMPLETO": udp.host_arriba and puertos_lista <= udp.pedidos and udp.terminado and udp.no_concluyentes == 0,
         "PRE-UDP-SERVICIOS-IDENTIFICADOS": all(p.identificado for p in udp.abiertos),
     }
 
@@ -202,7 +203,10 @@ def precondiciones_udp(udp: Escaneo | None, puertos_lista: frozenset[int]) -> di
 
 def comando_tcp(objetivo: str, salida_xml: str, *, sin_privilegios: bool = True) -> list[str]:
     """Escaneo TCP completo con detección de versiones. `-sT` no necesita privilegios; `-sS` sí (y Npcap en Windows)."""
-    return ["nmap", "-sT" if sin_privilegios else "-sS", "-sV", "-p-", "-T3", "-oX", salida_xml, objetivo]
+    # --unprivileged: con -sT no hacen falta paquetes crudos; en Windows el descubrimiento de host con Npcap puede
+    # no ver dispositivos en adaptador puente (probado con una VM de VirtualBox) y el host sale como caído.
+    base = ["nmap", "-sT", "--unprivileged"] if sin_privilegios else ["nmap", "-sS"]
+    return base + ["-sV", "-p-", "-T3", "-oX", salida_xml, objetivo]
 
 
 def comando_udp(objetivo: str, puertos: frozenset[int], salida_xml: str) -> list[str]:

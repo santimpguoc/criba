@@ -144,9 +144,11 @@ def _cmd_scan(args) -> int:
     fallos = 0
     for proto, orden, destino in lista:
         print("\n" + t("cli.scan_header", proto=proto.upper()))
-        ok, msg, _ = ejecutar_escaneo(orden, destino, proto, tiempo_maximo=args.timeout)
+        ok, msg, esc = ejecutar_escaneo(orden, destino, proto, tiempo_maximo=args.timeout)
         if ok:
             print(t("cli.saved", ruta=destino))
+            if esc is not None and not esc.host_arriba:
+                print(t("cli.host_down", proto=proto.upper()))
         else:
             print(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1

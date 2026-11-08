@@ -153,6 +153,21 @@ class CliEscanearTest(unittest.TestCase):
         self.assertEqual((rc, len(lanzadas)), (0, 1))
         self.assertIn("-sT", lanzadas[0])
 
+    def test_tcp_sin_paquetes_crudos(self):
+        # Probado en Windows con una VM en adaptador puente: sin --unprivileged Nmap daba el host por caído.
+        _, _, lanzadas = self.correr(["scan", str(self.dis), "--yes", "--tcp-only"])
+        self.assertIn("--unprivileged", lanzadas[0])
+        self.assertNotIn("-sS", lanzadas[0])
+
+    def test_host_caido_se_avisa(self):
+        caido = {"tcp": xml(host="down"), "udp": xml("udp", "161,5683", host="down")}
+        _, salida, _ = self.correr(["scan", str(self.dis), "--yes"], ejecutor=nmap_falso(contenidos=caido))
+        self.assertEqual(salida.count("host caído"), 2)
+
+    def test_host_vivo_no_avisa(self):
+        _, salida, _ = self.correr(["scan", str(self.dis), "--yes"])
+        self.assertNotIn("host caído", salida)
+
     def test_orden_con_ip_del_dispositivo_y_sin_shell(self):
         _, _, lanzadas = self.correr(["scan", str(self.dis), "--yes"])
         for o in lanzadas:

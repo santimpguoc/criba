@@ -290,6 +290,9 @@ run.no_xml:
 run.invalid_xml:
   es: "El XML generado no es válido: {msg}"
   en: "The generated XML is not valid: {msg}"
+cli.host_down:
+  es: "Aviso: Nmap no ha encontrado el dispositivo en el escaneo {proto} (host caído). Comprueba la IP y que esté encendido y en la misma red; sin respuesta no hay evidencia."
+  en: "Warning: Nmap did not find the device in the {proto} scan (host down). Check the IP, that it is on and on the same network; without a response there is no evidence."
 run.incomplete:
   es: "El escaneo no terminó correctamente; no se guarda"
   en: "The scan did not finish correctly; it is not saved"
