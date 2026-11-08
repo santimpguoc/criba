@@ -82,6 +82,7 @@ class Control:
     si_servicio_ausente: str | None
     si_entrada_ausente: ReglaEntrada | None
     si_entrada_declarada: ReglaEntrada | None
+    prioridad: str = ""
 
     @property
     def es_automatico(self) -> bool:
@@ -275,6 +276,7 @@ def construir(raw: dict[str, Any]) -> Matriz:
             si_servicio_ausente=c.get("si_servicio_ausente"),
             si_entrada_ausente=regla("si_entrada_ausente"),
             si_entrada_declarada=regla("si_entrada_declarada"),
+            prioridad=str((c.get("prioridad_brecha") or {}).get("nivel", "")),
         )
     return Matriz(
         version=str(raw["esquema_version"]),

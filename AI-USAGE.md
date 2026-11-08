@@ -14,3 +14,4 @@ Herramienta: Claude (Anthropic).
 Las decisiones de diseño (arquitectura dirigida por la matriz, alcance de red IP, cinco estados) son del estudiante. Todo el código se revisa, se prueba y se comprende antes de darlo por incorporado: la columna de revisión se actualiza cuando esto ocurre. El uso se declara en cada entrega y se comunica al director.
 
 | CLAUDE.md, docs/CONTEXTO_PEC3.md, src/criba/escaneo.py, catalogos.py, evaluadores.py, catalogos/*.yaml, tests/test_evaluadores.py | Claude (asistente) | Pendiente |
+| src/criba/documental.py, dispositivo.py, informe.py, tests/test_documental.py, tests/test_informe.py | Claude (asistente) | Pendiente |

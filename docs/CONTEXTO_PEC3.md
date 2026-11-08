@@ -24,15 +24,19 @@ observación pasiva 2 (C13, C18), comprobación externa 1 (C08), manual 2 (C15, 
 La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 tenía un mapa en línea con una coma que rompía el YAML.
 
 ## Hecho
-- Matriz v0.3, cargador y validador (`matriz.py`), motor (`motor.py`), 72 pruebas en verde.
+- Matriz v0.3, cargador y validador (`matriz.py`), motor (`motor.py`), 100 pruebas en verde.
 - Escaneo: lector de XML de Nmap, precondiciones TCP y UDP, constructor de comandos (`escaneo.py`).
 - Catálogos YAML en borrador (`catalogos/`) y evaluadores de C01, C10 y C12 (`evaluadores.py`).
-- CLI: `validar`, `evaluar`, `comandos`.
+- CLI: `validar`, `evaluar`, `comandos`, `nuevo-dispositivo`, `informe`.
+- Corrección (7 nov): un servicio con `method="table"` en el XML de Nmap no cuenta como identificado. Falta confirmarlo con un XML real.
+- Evaluadores documentales y manuales (C14 a C17, C19 a C22) a partir de `dispositivos/<id>/aportaciones.yaml`. Nunca dan cumple.
+- Carpeta por dispositivo, solo IP privadas, e informe JSON y HTML (los controles sin evaluador salen aparte, sin estado).
+- Repositorio en GitHub (santimpguoc/criba), se trabaja en la rama `dev`; `main` al final.
 
 ## Pendiente
 1. **Escaneo real** de un dispositivo de referencia en red aislada (Santi ya tiene Nmap y Python en Windows; Npcap para UDP y -sS). Contrastar los XML reales con los de las pruebas y los nombres de servicio de los catálogos.
-2. Evaluadores restantes: C02 a C09, C11, C13 y el resto según tipo. C03 y C07 nunca devuelven cumple desde la red.
-3. Generador de informe (JSON y HTML), con la evidencia registrada que pide cada control.
+2. Evaluadores por red restantes: C02 a C09, C11, C13 y C18. C03 y C07 nunca devuelven cumple desde la red.
+3. Informe: añadir la evidencia que pide cada control en `evidencia_registrada`, y una vista comparativa de varios dispositivos.
 4. Entorno de referencia (Santi puede usar VirtualBox).
 5. `LICENSE` (Apache-2.0), `git init`, revisión de `AI-USAGE.md` por Santi.
 6. Memoria de la PEC3: capítulo 2 completo y descripción de la implementación.
@@ -43,6 +47,7 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 - Catálogos de C01, C10 y C12 son borradores y sus nombres de servicio no están contrastados con Nmap.
 - FTP sobre TLS implícito sigue contando como FTP en C01.
 - C13: la salida `sin_mecanismo_de_actualizacion` -> requiere_evidencia_documental es interpretación del texto de la v0.2.
+- C16: la precondición única de la matriz se usa también para el caso "restablecimiento no completado o no interpretable" (interpretación mía).
 - C03: fuente de la lista de credenciales y límite de intentos.
 - Escala de prioridad de brecha; contar 11 controles para OE3; "cumple por ausencia" (confirmaciones de la PEC2).
 - La regla 0 ignora las precondiciones propias del control: si falta un catálogo, el evaluador debe pasar `servicio_presente=None` (ya lo hace).

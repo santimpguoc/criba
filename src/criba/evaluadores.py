@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
 from .catalogos import Catalogo
+from .documental import DOCUMENTALES, senales_c15, senales_c16, senales_documental
 from .escaneo import Escaneo, Puerto, precondiciones_tcp, precondiciones_udp
 from .matriz import Matriz
 from .motor import Resultado, Senales, evaluar
@@ -25,6 +26,7 @@ class Contexto:
     tcp: Escaneo | None = None
     udp: Escaneo | None = None
     catalogos: Mapping[str, Catalogo] = field(default_factory=dict)
+    aportaciones: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -126,6 +128,16 @@ EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C10": _c10,
     "CRIBA-C12": _c12,
 }
+
+
+def _doc(control_id: str):
+    return lambda ctx: senales_documental(control_id, ctx.aportaciones)
+
+
+for _cid in DOCUMENTALES:
+    EVALUADORES[_cid] = _doc(_cid)
+EVALUADORES["CRIBA-C15"] = lambda ctx: senales_c15(ctx.aportaciones)
+EVALUADORES["CRIBA-C16"] = lambda ctx: senales_c16(ctx.aportaciones)
 
 
 def evaluar_control(matriz: Matriz, control_id: str, ctx: Contexto) -> ResultadoConEvidencia:
