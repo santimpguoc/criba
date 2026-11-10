@@ -1,4 +1,5 @@
 import io
+import re
 import aislar  # noqa: F401  (aísla la configuración del usuario)
 import json
 import tempfile
@@ -76,9 +77,9 @@ class InformeTest(unittest.TestCase):
 
     def test_sin_datos_todo_es_sin_evidencia(self):
         inf = self.informe()
-        self.assertEqual(inf["cobertura"], {"evaluados": 11, "total": 22})
+        self.assertEqual(inf["cobertura"], {"evaluados": 12, "total": 22})
         self.assertEqual(inf["resumen"]["cumple"], 0)
-        self.assertEqual(len(inf["sin_evaluador"]), 11)
+        self.assertEqual(len(inf["sin_evaluador"]), 10)
         self.assertEqual(inf["generado_utc"], "2026-11-08T00:00:00+00:00")
 
     def test_controles_sin_evaluador_no_tienen_estado(self):
@@ -87,7 +88,66 @@ class InformeTest(unittest.TestCase):
         ids_pend = {c["control"] for c in inf["sin_evaluador"]}
         self.assertFalse(ids_eval & ids_pend)
         self.assertEqual(len(ids_eval | ids_pend), 22)
-        self.assertEqual(sum(inf["resumen"].values()), 11)
+        self.assertEqual(sum(inf["resumen"].values()), 12)
+
+    def test_el_informe_incluye_requisitos_y_alcance_de_cada_control(self):
+        reqs = {"CRA-I.2j": "Limitación de las superficies de ataque"}
+        with tempfile.TemporaryDirectory() as d:
+            dis = crear_dispositivo(d, "x1", "192.168.1.5", "Cam")
+            inf = construir_informe(M, dis, contexto_de(dis, CATS), requisitos=reqs)
+        c01 = next(c for c in inf["controles"] if c["control"] == "CRIBA-C01")
+        self.assertEqual(c01["requisitos"]["cra"], [{"id": "CRA-I.2j", "resumen": reqs["CRA-I.2j"]}])
+        self.assertEqual(c01["requisitos"]["etsi"], ["5.6-1"])
+        self.assertEqual(c01["requisitos"]["isvs"], ["3.2.3"])
+        self.assertTrue(c01["no_demuestra"])
+        html = a_html(inf)
+        self.assertIn("CRA-I.2j", html)
+        self.assertIn("Limitación de las superficies de ataque", html)
+        self.assertIn("5.6-1", html)
+        self.assertIn("Qué no demuestra", html)
+
+    def test_sin_resumen_el_informe_muestra_solo_el_codigo(self):
+        inf = self.informe()  # sin requisitos
+        c01 = next(c for c in inf["controles"] if c["control"] == "CRIBA-C01")
+        self.assertEqual(c01["requisitos"]["cra"], [{"id": "CRA-I.2j", "resumen": ""}])
+        self.assertIn("CRA-I.2j", a_html(inf))
+
+    def test_html_con_filtros_y_atributos_por_control(self):
+        html = a_html(self.informe())
+        for ident in ("f-estado", "f-prioridad", "f-tipo", "f-cra", "f-texto", "f-orden", "f-reiniciar", "f-cuenta"):
+            self.assertIn(f"id='{ident}'", html)
+        self.assertIn("id='filtros' class='filtros' hidden", html)  # sin JavaScript no hay barra y se ve todo
+        self.assertEqual(html.count("class='ctl "), 12)
+        for atributo in ("data-id", "data-estado", "data-prioridad", "data-tipo", "data-cra", "data-rango-estado",
+                         "data-rango-prioridad", "data-buscar"):
+            self.assertEqual(len(re.findall(rf"<details[^>]*{atributo}=", html)), 12, atributo)
+        self.assertIn("data-cra='CRA-I.2j'", html)
+        self.assertIn("Mostrando {n} de {total} controles", html)
+
+    def test_html_escapa_titulos_y_resumenes_con_comillas_y_etiquetas(self):
+        inf = self.informe()
+        c = inf["controles"][0]
+        c["titulo"] = "Título con ' y <script>alert(1)</script>"
+        c["requisitos"]["cra"] = [{"id": "CRA-X'<b>", "resumen": "<img src=x onerror=alert(1)>"}]
+        c["no_demuestra"] = "<i>x</i>'"
+        html = a_html(inf)
+        for crudo in ("<script>alert(1)", "<img src=x", "CRA-X'<b>", "<i>x</i>'"):
+            self.assertNotIn(crudo, html)
+        self.assertEqual(html.count("<script>"), 1)  # solo el del propio informe
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
+    def test_html_autocontenido(self):
+        html = a_html(self.informe())
+        for externo in ("http://", "https://", "src=", "@import"):
+            self.assertNotIn(externo, html)
+
+    def test_opciones_de_filtro_solo_con_valores_presentes(self):
+        html = a_html(self.informe())
+        self.assertIn("<option value='alta'>alta</option>", html)
+        self.assertIn("<option value='CRA-I.2j'>CRA-I.2j</option>", html)
+        # CRA-I.2a solo lo cubre C07, que todavía no tiene evaluador: no debe ofrecerse como filtro.
+        self.assertEqual([c.id for c in M.controles.values() if "CRA-I.2a" in c.requisitos_cra], ["CRIBA-C07"])
+        self.assertNotIn("<option value='CRA-I.2a'", html)
 
     def test_json_serializable(self):
         json.dumps(self.informe(), ensure_ascii=False)

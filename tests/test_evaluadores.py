@@ -171,7 +171,8 @@ class C10Test(unittest.TestCase):
         # Caso real (7 nov): el UDP dio "host caído" y C10 salió cumple sin haber mirado ningún puerto.
         u = xml("udp", "161,5683", host="down")
         self.assertEqual(est("CRIBA-C10", ctx(xml(), u)), Estado.SIN_EVIDENCIA_SUFICIENTE)
-        self.assertEqual(est("CRIBA-C12", ctx(xml(), u)), Estado.SIN_EVIDENCIA_SUFICIENTE)
+        # C12 solo exige el escaneo TCP en la matriz: el UDP caído no le afecta.
+        self.assertEqual(est("CRIBA-C12", ctx(xml(), u)), Estado.CUMPLE)
 
     def test_protocolo_propietario_sin_identificar(self):
         c = ctx(xml(puertos=[(7000, "open", "unknown")]), UDP_OK)
@@ -234,3 +235,85 @@ class CatalogosYCliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- C02: servicios frente a la lista declarada
+
+def aport_c02(puertos, **extra):
+    e = {"aportado": True, "referencia": "manual del fabricante, p. 12",
+         "servicios_declarados": [{"puerto": p} for p in puertos]}
+    e.update(extra)
+    return {"CRIBA-C02": e}
+
+
+def ctx_c02(tcp, aportaciones=None):
+    return Contexto(tcp=leer_xml_nmap(tcp) if tcp else None, udp=None, catalogos=CATS, aportaciones=aportaciones or {})
+
+
+ABIERTOS = [(22, "open", "ssh", "OpenSSH"), (23, "open", "telnet")]
+
+
+class C02Test(unittest.TestCase):
+    def test_todo_declarado_es_cumple(self):
+        c = ctx_c02(xml(puertos=ABIERTOS), aport_c02([22, 23]))
+        self.assertEqual(est("CRIBA-C02", c), Estado.CUMPLE)
+
+    def test_servicio_abierto_no_declarado(self):
+        r = evaluar_control(M, "CRIBA-C02", ctx_c02(xml(puertos=ABIERTOS), aport_c02([22])))
+        self.assertEqual(r.resultado.estado, Estado.NO_CUMPLE)
+        self.assertEqual(r.evidencia["no_declarados"], ["23/tcp:telnet"])
+        self.assertEqual(r.evidencia["fuente_lista"], "manual del fabricante, p. 12")
+        self.assertNotIn("udp", r.evidencia)
+
+    def test_sin_lista_requiere_evidencia_documental(self):
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(puertos=ABIERTOS))), Estado.REQUIERE_EVIDENCIA_DOCUMENTAL)
+
+    def test_sin_lista_ni_escaneo_tambien_documental(self):
+        # La regla E de la matriz va antes que las precondiciones.
+        self.assertEqual(est("CRIBA-C02", ctx_c02(None)), Estado.REQUIERE_EVIDENCIA_DOCUMENTAL)
+
+    def test_lista_sin_fuente_no_cuenta(self):
+        a = aport_c02([22, 23]); del a["CRIBA-C02"]["referencia"]
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(puertos=ABIERTOS), a)), Estado.REQUIERE_EVIDENCIA_DOCUMENTAL)
+
+    def test_aportado_debe_ser_booleano_true(self):
+        a = aport_c02([22, 23], aportado="true")
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(puertos=ABIERTOS), a)), Estado.REQUIERE_EVIDENCIA_DOCUMENTAL)
+
+    def test_lista_mal_formada_no_cuenta_y_se_explica(self):
+        for mala in ("22", [22], [{"puerto": "22"}], [{"puerto": True}], [{"puerto": 0}], [{"puerto": 70000}], [{"servicio": "ssh"}]):
+            a = aport_c02([]); a["CRIBA-C02"]["servicios_declarados"] = mala
+            r = evaluar_control(M, "CRIBA-C02", ctx_c02(xml(puertos=ABIERTOS), a))
+            self.assertEqual(r.resultado.estado, Estado.REQUIERE_EVIDENCIA_DOCUMENTAL, mala)
+            self.assertIn("no utilizable", r.evidencia["lista_declarada"])
+
+    def test_lista_vacia_valida(self):
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(), aport_c02([]))), Estado.CUMPLE)
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(puertos=ABIERTOS), aport_c02([]))), Estado.NO_CUMPLE)
+
+    def test_se_compara_por_puerto_no_por_nombre(self):
+        # El nombre de servicio lo informa el dispositivo: declarar "ssh" en el 2222 no autoriza el 22.
+        a = {"CRIBA-C02": {"aportado": True, "referencia": "x", "servicios_declarados": [{"puerto": 2222, "servicio": "ssh"}]}}
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(puertos=[(22, "open", "ssh")]), a)), Estado.NO_CUMPLE)
+
+    def test_escaneo_parcial_es_sin_evidencia(self):
+        c = ctx_c02(xml(pedidos="1-1000", puertos=[(22, "open", "ssh")]), aport_c02([22]))
+        self.assertEqual(est("CRIBA-C02", c), Estado.SIN_EVIDENCIA_SUFICIENTE)
+
+    def test_servicio_sin_identificar_es_sin_evidencia(self):
+        c = ctx_c02(xml(puertos=[(7000, "open", "unknown")]), aport_c02([7000]))
+        self.assertEqual(est("CRIBA-C02", c), Estado.SIN_EVIDENCIA_SUFICIENTE)
+
+    def test_incumplimiento_gana_aunque_haya_servicio_sin_identificar(self):
+        c = ctx_c02(xml(puertos=[(23, "open", "telnet"), (7000, "open", "unknown")]), aport_c02([7000]))
+        self.assertEqual(est("CRIBA-C02", c), Estado.NO_CUMPLE)
+
+    def test_host_caido_o_sin_escaneo_con_lista_es_sin_evidencia(self):
+        self.assertEqual(est("CRIBA-C02", ctx_c02(None, aport_c02([22]))), Estado.SIN_EVIDENCIA_SUFICIENTE)
+        self.assertEqual(est("CRIBA-C02", ctx_c02(xml(host="down"), aport_c02([22]))), Estado.SIN_EVIDENCIA_SUFICIENTE)
+
+    def test_udp_no_cuenta(self):
+        u = xml("udp", "161,5683", puertos=[(161, "open", "snmp")])
+        c = Contexto(tcp=leer_xml_nmap(xml(puertos=[(22, "open", "ssh")])), udp=leer_xml_nmap(u), catalogos=CATS,
+                     aportaciones=aport_c02([22]))
+        self.assertEqual(est("CRIBA-C02", c), Estado.CUMPLE)

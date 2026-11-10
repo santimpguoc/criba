@@ -38,12 +38,14 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 - Dispositivo real probado: `camara-01` (Mi 360° Camera 1080p, MJSXJ10CM, firmware 4.5.6_0448). TCP y UDP (161, 5683) todo cerrado; aportaciones de C15, C16 y C22 anotadas. Datos locales, no se suben.
 - Prueba real de `analyze` en Windows (8 nov): funciona con Nmap 7.993. Dispositivo de prueba `vm-prueba` (VM de VirtualBox, Ubuntu, red solo anfitrión 192.168.56.101) con FTP, SSH y Telnet abiertos: C01 no_cumple, C10 y C12 cumple. Los nombres de servicio (`ftp`, `ssh`, `telnet`, `method="probed"`) coinciden con los catálogos. `method="table"` sigue sin verse en un XML real.
 - Hallazgos de la prueba: (1) el comando TCP lleva `--unprivileged`, porque en Windows Nmap daba por caído un host en adaptador puente; (2) el UDP con paquetes crudos no ve una VM en adaptador puente del propio equipo (hipótesis confirmada al pasar a solo anfitrión); (3) CRIBA avisa cuando Nmap da el host por caído; (4) un UDP con host caído ya no cuenta como evidencia (`PRE-UDP-COMPLETO` exige `host_arriba`): interpretación mía, a confirmar con el director.
+- C02 hecho (9 nov): contrasta los puertos TCP abiertos con la lista que declara el fabricante en `aportaciones.yaml` (`CRIBA-C02`: `aportado`, `referencia`, `servicios_declarados: [{puerto: N, servicio: opcional}]`). Sin lista: requiere_evidencia_documental. 12 de 22 controles con evaluador.
+- Informe HTML (10 nov): cada control muestra el requisito del CRA con su resumen, los códigos ETSI EN 303 645 e ISVS y "qué no demuestra". Barra de filtros y ordenación (estado, prioridad, tipo de verificación, requisito CRA, búsqueda; ordenar por estado, control, prioridad o tipo; las cifras del resumen son clicables). Funciona sin dependencias externas y, sin JavaScript, el informe se ve completo. Probado con Chromium (escritorio, móvil y sin JS). Los resúmenes de los requisitos están en `matriz/requisitos_cra.yaml` y son los "resúmenes propios" del análisis del anexo I (PEC2 paso 1): **no son el texto oficial; contrastar con EUR-Lex antes de citarlos**.
 - Gestión de dispositivos hecha: `device list|show|set|remove` y campos fabricante, modelo, firmware.
 - Repositorio en GitHub (santimpguoc/criba), se trabaja en la rama `dev`; `main` al final.
 
 ## Pendiente
 1. Contrastar un XML real con `method="table"` y más nombres de servicio (la VM solo cubre ftp, ssh y telnet).
-2. Evaluadores por red restantes: C02 a C09, C11, C13 y C18. C03 y C07 nunca devuelven cumple desde la red.
+2. Evaluadores por red restantes: C03 a C09, C11, C13 y C18. C03 y C07 nunca devuelven cumple desde la red.
 3. Informe: añadir la evidencia que pide cada control en `evidencia_registrada`, y una vista comparativa de varios dispositivos.
 4. Entorno de referencia (Santi puede usar VirtualBox).
 5. `LICENSE` (Apache-2.0), `git init`, revisión de `AI-USAGE.md` por Santi.
@@ -51,6 +53,7 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 
 ## Decisiones abiertas (confirmar con el director)
 - UDP con host caído = sin evidencia (ver arriba).
+- C02: se compara por número de puerto, no por nombre de servicio (el nombre lo informa el dispositivo); solo TCP, como pide la comprobación de la matriz; una lista mal formada se trata como no aportada y se explica en la evidencia; una lista vacía bien formada es válida.
 - Puertos `filtered` y `open|filtered` hacen no concluyente el escaneo (más estricto que el texto de la matriz).
 - Lista de puertos UDP: no existe en la matriz; propuesta 161 y 5683 en `catalogos/protocolos_sin_cifrar.yaml`.
 - Catálogos de C01, C10 y C12 son borradores y sus nombres de servicio no están contrastados con Nmap.

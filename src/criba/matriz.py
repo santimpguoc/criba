@@ -83,6 +83,10 @@ class Control:
     si_entrada_ausente: ReglaEntrada | None
     si_entrada_declarada: ReglaEntrada | None
     prioridad: str = ""
+    requisitos_cra: tuple[str, ...] = ()
+    etsi: tuple[str, ...] = ()
+    isvs: tuple[str, ...] = ()
+    no_demuestra: str = ""
 
     @property
     def es_automatico(self) -> bool:
@@ -277,6 +281,10 @@ def construir(raw: dict[str, Any]) -> Matriz:
             si_entrada_ausente=regla("si_entrada_ausente"),
             si_entrada_declarada=regla("si_entrada_declarada"),
             prioridad=str((c.get("prioridad_brecha") or {}).get("nivel", "")),
+            requisitos_cra=tuple(str(x) for x in (c.get("requisitos_cra") or [])),
+            etsi=tuple(str(x) for x in (c.get("etsi") or [])),
+            isvs=tuple(str(x) for x in (c.get("isvs") or [])),
+            no_demuestra=str(c.get("no_demuestra") or "").strip(),
         )
     return Matriz(
         version=str(raw["esquema_version"]),

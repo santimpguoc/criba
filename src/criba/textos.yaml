@@ -337,6 +337,12 @@ dev.template:
     #   instrucciones_disponibles: true
     #   restablecimiento_completado: true
     #   datos_accesibles_tras_restablecer: false
+    # CRIBA-C02:    # servicios (puertos TCP) que el fabricante declara necesarios
+    #   aportado: true
+    #   referencia: "manual del fabricante, p. 12"
+    #   servicios_declarados:
+    #     - {puerto: 22, servicio: ssh}
+    #     - {puerto: 443}
     # CRIBA-C17:
     #   aportado: true
     #   referencia: "..."
@@ -357,6 +363,12 @@ dev.template:
     #   instrucciones_disponibles: true
     #   restablecimiento_completado: true
     #   datos_accesibles_tras_restablecer: false
+    # CRIBA-C02:    # services (TCP ports) the manufacturer declares as necessary
+    #   aportado: true
+    #   referencia: "manufacturer manual, p. 12"
+    #   servicios_declarados:
+    #     - {puerto: 22, servicio: ssh}
+    #     - {puerto: 443}
     # CRIBA-C17:
     #   aportado: true
     #   referencia: "..."
@@ -496,6 +508,60 @@ report.state.requiere_evidencia_documental:
 report.device:
   es: "Dispositivo"
   en: "Device"
+report.req_cra:
+  es: "Requisito del CRA"
+  en: "CRA requirement"
+report.req_etsi:
+  es: "ETSI EN 303 645"
+  en: "ETSI EN 303 645"
+report.req_isvs:
+  es: "OWASP ISVS"
+  en: "OWASP ISVS"
+report.not_proven:
+  es: "Qué no demuestra"
+  en: "What it does not prove"
+report.filter_all:
+  es: "Todos"
+  en: "All"
+report.filter_state:
+  es: "Estado"
+  en: "Status"
+report.filter_priority:
+  es: "Prioridad"
+  en: "Priority"
+report.filter_type:
+  es: "Tipo de verificación"
+  en: "Verification type"
+report.filter_req:
+  es: "Requisito CRA"
+  en: "CRA requirement"
+report.filter_search:
+  es: "Buscar"
+  en: "Search"
+report.sort_by:
+  es: "Ordenar por"
+  en: "Sort by"
+report.sort_state:
+  es: "Estado"
+  en: "Status"
+report.sort_control:
+  es: "Control"
+  en: "Control"
+report.sort_priority:
+  es: "Prioridad"
+  en: "Priority"
+report.sort_type:
+  es: "Tipo de verificación"
+  en: "Verification type"
+report.filter_reset:
+  es: "Reiniciar"
+  en: "Reset"
+report.showing:
+  es: "Mostrando {n} de {total} controles"
+  en: "Showing {n} of {total} controls"
+report.no_match:
+  es: "Ningún control coincide con los filtros."
+  en: "No control matches the filters."
 report.firmware:
   es: "firmware"
   en: "firmware"

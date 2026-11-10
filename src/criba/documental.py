@@ -1,4 +1,4 @@
-"""Evaluadores de los controles documentales (C14, C17, C19 a C22) y manuales (C15, C16).
+"""Evaluadores de los controles documentales (C14, C17, C19 a C22) y manuales (C15, C16), y lectura de la lista declarada de C02.
 
 Estos controles no se pueden comprobar desde la red. El operador anota lo que ha aportado el fabricante o lo que ha
 observado en el dispositivo en el fichero `aportaciones.yaml` del dispositivo. CRIBA registra esa aportación como
@@ -18,6 +18,12 @@ Formato de `aportaciones.yaml` (todas las claves son opcionales; lo que falta cu
   CRIBA-C15:
     acceso: true
     actualizaciones_automaticas_por_defecto: true   # observaciones libres, se registran tal cual
+  CRIBA-C02:                  # lista de servicios que el fabricante declara necesarios (entrada de C02)
+    aportado: true
+    referencia: "manual del fabricante, p. 12"      # fuente de la lista; obligatoria
+    servicios_declarados:                           # puertos TCP declarados; `servicio` es solo informativo
+      - {puerto: 22, servicio: ssh}
+      - {puerto: 443}
 """
 
 from __future__ import annotations
@@ -63,6 +69,29 @@ def senales_documental(control_id: str, aportaciones: Mapping[str, Any]) -> tupl
     ok = e.get("aportado") is True and all(_texto(e.get(c)) for c in obligatorios)
     evidencia: dict[str, Any] = {"evidencia_aportada": _registrar(e)} if e else {"evidencia_aportada": "ninguna"}
     return Senales(precondiciones={pre_id: ok}), evidencia
+
+
+def declaracion_servicios(aportaciones: Mapping[str, Any]) -> tuple[frozenset[int] | None, str, str]:
+    """Lista de puertos TCP declarados para C02. Devuelve (puertos | None, fuente, problema).
+
+    None significa "no aportada o no utilizable": sin `aportado: true`, sin `referencia` o con una lista mal formada
+    (en este último caso `problema` explica por qué). Una lista vacía, bien formada, es válida: nada es necesario."""
+    e = _entrada(aportaciones, "CRIBA-C02")
+    if not e:
+        return None, "", ""
+    fuente = e.get("referencia") if _texto(e.get("referencia")) else ""
+    if e.get("aportado") is not True or not fuente:
+        return None, str(fuente), ""
+    lista = e.get("servicios_declarados")
+    if not isinstance(lista, list):
+        return None, fuente, "servicios_declarados"
+    puertos: set[int] = set()
+    for item in lista:
+        n = item.get("puerto") if isinstance(item, Mapping) else None
+        if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 65535:
+            return None, fuente, "servicios_declarados"
+        puertos.add(n)
+    return frozenset(puertos), fuente, ""
 
 
 def senales_c15(aportaciones: Mapping[str, Any]) -> tuple[Senales, dict[str, Any]]:

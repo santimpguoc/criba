@@ -13,6 +13,7 @@ Herramienta: Claude (Anthropic).
 
 Las decisiones de diseño (arquitectura dirigida por la matriz, alcance de red IP, cinco estados) son del estudiante. Todo el código se revisa, se prueba y se comprende antes de darlo por incorporado: la columna de revisión se actualiza cuando esto ocurre. El uso se declara en cada entrega y se comunica al director.
 
+| src/criba/requisitos.py, matriz/requisitos_cra.yaml (resúmenes tomados del análisis del anexo I de la PEC2), tests/test_requisitos.py, y la barra de filtros del informe en informe.py | Claude (asistente) | Pendiente; contrastar los resúmenes con el texto oficial |
 | CLAUDE.md, docs/CONTEXTO_PEC3.md, src/criba/escaneo.py, catalogos.py, evaluadores.py, catalogos/*.yaml, tests/test_evaluadores.py | Claude (asistente) | Pendiente |
 | src/criba/documental.py, dispositivo.py, informe.py, tests/test_documental.py, tests/test_informe.py | Claude (asistente) | Pendiente |
 | src/criba/ejecucion.py, COMANDOS.md, tests/test_ejecucion.py (y reescritura de __main__.py) | Claude (asistente) | Pendiente |

@@ -22,6 +22,7 @@ from .escaneo import leer_fichero_nmap
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
 from .i18n import fijar_idioma, t
 from .informe import a_html, construir_informe
+from .requisitos import cargar_requisitos
 from .matriz import MatrizInvalida, cargar_matriz
 
 RAIZ_PAQUETE = Path(__file__).resolve().parents[2]
@@ -160,12 +161,13 @@ def _cmd_report(args) -> int:
         m = cargar_matriz(_matriz(args))
         d = cargar_dispositivo(_ruta_dispositivo(args.device))
         ctx = contexto_de(d, cargar_catalogos(_catalogos(args)))
+        requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
     except (CatalogoInvalido, DispositivoInvalido, ValueError, OSError) as ex:
         return _error(ex)
-    inf = construir_informe(m, d, ctx)
+    inf = construir_informe(m, d, ctx, requisitos=requisitos)
     destino = Path(getattr(args, "output", None) or d.ruta)
     destino.mkdir(parents=True, exist_ok=True)
     (destino / "informe.json").write_text(json.dumps(inf, ensure_ascii=False, indent=2), encoding="utf-8")

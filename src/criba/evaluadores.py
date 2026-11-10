@@ -1,7 +1,7 @@
 """Evaluadores por control: reducen las observaciones (escaneos, catálogos) a `Senales` para el motor.
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
-Implementados en esta versión: C01, C10 y C12 (los tres se apoyan en el escaneo Nmap y en un catálogo).
+Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo) y C02 (escaneo y lista declarada).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
 from .catalogos import Catalogo
-from .documental import DOCUMENTALES, senales_c15, senales_c16, senales_documental
+from .documental import DOCUMENTALES, declaracion_servicios, senales_c15, senales_c16, senales_documental
 from .escaneo import Escaneo, Puerto, precondiciones_tcp, precondiciones_udp
 from .matriz import Matriz
 from .motor import Resultado, Senales, evaluar
@@ -123,8 +123,34 @@ def _c12(ctx: Contexto):
     )
 
 
+def _c02(ctx: Contexto):
+    """Servicios abiertos frente a la lista declarada por el fabricante. Solo TCP (CHK-ESCANEO-TCP en la matriz).
+    Se compara por número de puerto: el nombre de servicio lo informa el dispositivo y no es fiable."""
+    declarados, fuente, problema = declaracion_servicios(ctx.aportaciones)
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    pre["PRE-LISTA-DECLARADA"] = declarados is not None
+    abiertos = ctx.tcp.abiertos if ctx.tcp is not None else ()
+    sobran = [p for p in abiertos if declarados is not None and p.numero not in declarados]
+    senales = Senales(
+        precondiciones=pre,
+        incumplimiento=bool(sobran),
+        evidencia_positiva=ctx.tcp is not None and declarados is not None and not sobran,
+        entradas={"lista_servicios_declarados": sorted(declarados) if declarados is not None else None},
+    )
+    ev = _evidencia_escaneo(ctx, None, None, sobran)
+    ev.pop("udp", None)
+    ev["no_declarados"] = ev.pop("coincidencias")
+    if declarados is not None:
+        ev["lista_declarada"] = sorted(declarados)
+        ev["fuente_lista"] = fuente
+    elif problema:
+        ev["lista_declarada"] = f"no utilizable: {problema} mal formado"
+    return senales, ev
+
+
 EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C01": _c01,
+    "CRIBA-C02": _c02,
     "CRIBA-C10": _c10,
     "CRIBA-C12": _c12,
 }
