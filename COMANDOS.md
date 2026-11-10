@@ -25,11 +25,11 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `device show ID` | Muestra todos los campos de un dispositivo. |
 | `device set ID CAMPO VALOR` | Cambia `name`, `type`, `ip`, `manufacturer`, `model`, `firmware` o `notes`. El `id` no se cambia. Si cambia la IP avisa de que los escaneos guardados son de la IP anterior. |
 | `device remove ID [--yes]` | Borra la carpeta del dispositivo (escaneos, aportaciones e informes) tras confirmar. Solo si contiene un `dispositivo.yaml` válido. |
-| `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Pide confirmación. |
+| `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Si el TCP identifica un servicio SSH, lanza además un escaneo de algoritmos SSH (`ssh2-enum-algos`, `sshv1`) y guarda `ssh.xml`; sin SSH detectado borra el `ssh.xml` anterior. Pide confirmación. |
 | `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos y aportaciones). No toca la red. |
 | `analyze ID` | `scan` y luego `report`. Si el escaneo falla, no genera informe. |
-| `commands ID` | Muestra los comandos de Nmap equivalentes, sin ejecutarlos. |
-| `evaluate` | Evaluación rápida sobre XML de Nmap, salida JSON (uso avanzado). |
+| `commands ID` | Muestra los comandos de Nmap equivalentes (TCP, UDP y SSH), sin ejecutarlos. |
+| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`), salida JSON (uso avanzado). |
 | `validate MATRIZ` | Comprueba que un fichero de matriz es correcto. |
 | `config [list\|get\|set\|path]` | Consulta o cambia la configuración (ver abajo). |
 

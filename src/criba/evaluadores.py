@@ -1,7 +1,7 @@
 """Evaluadores por control: reducen las observaciones (escaneos, catálogos) a `Senales` para el motor.
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
-Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo) y C02 (escaneo y lista declarada).
+Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo) C02 (escaneo y lista declarada) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -17,6 +17,7 @@ from .documental import DOCUMENTALES, declaracion_servicios, senales_c15, senale
 from .escaneo import Escaneo, Puerto, precondiciones_tcp, precondiciones_udp
 from .matriz import Matriz
 from .motor import Resultado, Senales, evaluar
+from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,8 @@ class Contexto:
     udp: Escaneo | None = None
     catalogos: Mapping[str, Catalogo] = field(default_factory=dict)
     aportaciones: Mapping[str, Any] = field(default_factory=dict)
+    ssh: EscaneoSsh | None = None
+    algoritmos_ssh: CatalogoSsh | None = None
 
 
 @dataclass(frozen=True)
@@ -148,10 +151,62 @@ def _c02(ctx: Contexto):
     return senales, ev
 
 
+def _c11(ctx: Contexto):
+    """Configuración criptográfica de SSH. Sin SSH abierto y con el escaneo TCP válido, la regla 0 da cumple.
+    Con SSH: hace falta el escaneo SSH completo de todos sus puertos; no cumple si admite SSH 1 o ofrece algún
+    algoritmo del catálogo de obsoletos."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    puertos_ssh = sorted(
+        p.numero for p in (ctx.tcp.abiertos if ctx.tcp is not None else ())
+        if p.protocolo == "tcp" and p.identificado and (p.servicio or "").lower() == "ssh"
+    )
+    if ctx.tcp is not None and not puertos_ssh:
+        pre["PRE-SSH-ENUMERACION-COMPLETA"] = False  # no aplica; la regla 0 ignora las precondiciones propias
+        return Senales(precondiciones=pre, servicio_presente=False), {"puertos_ssh": []}
+    ssh, cat = ctx.ssh, ctx.algoritmos_ssh
+    por_puerto = {n: (ssh.puerto(n) if ssh is not None else None) for n in puertos_ssh}
+    completa = (
+        ssh is not None and ssh.host_arriba and ssh.terminado and cat is not None and bool(puertos_ssh)
+        and all(p is not None and p.enumeracion_completa for p in por_puerto.values())
+    )
+    pre["PRE-SSH-ENUMERACION-COMPLETA"] = completa
+    obsoletos: dict[int, list[str]] = {}
+    v1: list[int] = []
+    for n, p in por_puerto.items():
+        if p is None:
+            continue
+        if p.sshv1:
+            v1.append(n)
+        if cat is not None:
+            obsoletos[n] = [f"{c}:{a}" for c in CATEGORIAS for a in p.algoritmos.get(c, ()) if cat.es_obsoleto(c, a)]
+    incumplimiento = bool(v1) or any(obsoletos.values())
+    ev: dict[str, Any] = {"puertos_ssh": puertos_ssh}
+    for n, p in por_puerto.items():
+        if p is None:
+            ev[f"{n}/tcp"] = "sin datos del escaneo SSH"
+            continue
+        ev[f"{n}/tcp"] = {
+            "version_protocolo_ssh": "1 (admite SSH 1)" if p.sshv1 else "2 (sshv1 no informa que admita SSH 1)",
+            "algoritmos_ofrecidos": {c: list(p.algoritmos.get(c, ())) for c in CATEGORIAS},
+            "algoritmos_obsoletos": obsoletos.get(n, []),
+        }
+    if ssh is not None:
+        ev["herramienta_y_version"] = f"nmap {ssh.version_nmap}"
+        ev["fecha"] = ssh.fecha
+    ev["catalogo_algoritmos_ssh"] = f"{cat.nombre}@{cat.version} ({cat.estado})" if cat else "no disponible"
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=incumplimiento,
+        evidencia_positiva=completa and not incumplimiento,
+    ), ev
+
+
 EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C01": _c01,
     "CRIBA-C02": _c02,
     "CRIBA-C10": _c10,
+    "CRIBA-C11": _c11,
     "CRIBA-C12": _c12,
 }
 

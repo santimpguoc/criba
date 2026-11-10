@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from .escaneo import Escaneo, comando_tcp, comando_udp, leer_fichero_nmap
+from .ssh import EscaneoSsh, comando_ssh, leer_fichero_ssh
 from .i18n import t
 
 RUTAS_NMAP_WINDOWS = (
@@ -68,7 +69,7 @@ def ejecutar_escaneo(
     *,
     ejecutor: Ejecutor = subprocess.run,
     tiempo_maximo: int = 3600,
-) -> tuple[bool, str, Escaneo | None]:
+) -> tuple[bool, str, Escaneo | EscaneoSsh | None]:
     """Lanza `orden` (que debe escribir su XML en `destino` + '.tmp'). Devuelve (ok, mensaje, escaneo)."""
     tmp = destino.with_name(destino.name + ".tmp")
     tmp.unlink(missing_ok=True)
@@ -85,7 +86,7 @@ def ejecutar_escaneo(
     if not tmp.is_file():
         return False, t("run.no_xml"), None
     try:
-        esc = leer_fichero_nmap(str(tmp))
+        esc = (leer_fichero_ssh if protocolo == "ssh" else leer_fichero_nmap)(str(tmp))
     except ValueError as e:
         tmp.unlink(missing_ok=True)
         return False, t("run.invalid_xml", msg=e), None
@@ -94,6 +95,20 @@ def ejecutar_escaneo(
         return False, t("run.incomplete"), None
     os.replace(tmp, destino)
     return True, "OK", esc
+
+
+def orden_ssh(nmap: str, ip: str, destino_ssh: Path, puertos: frozenset[int]) -> tuple[str, list[str], Path]:
+    """Escaneo SSH (algoritmos) contra los puertos donde el TCP detectó SSH. Mismo formato que `ordenes`."""
+    o = comando_ssh(ip, puertos, str(destino_ssh) + ".tmp")
+    o[0] = nmap
+    return ("ssh", o, destino_ssh)
+
+
+def puertos_ssh_de(esc: Escaneo | None) -> frozenset[int]:
+    """Puertos TCP abiertos donde Nmap identificó (con sondeo) el servicio ssh."""
+    if esc is None:
+        return frozenset()
+    return frozenset(p.numero for p in esc.abiertos if p.protocolo == "tcp" and p.identificado and (p.servicio or "").lower() == "ssh")
 
 
 def ordenes(nmap: str, ip: str, destino_tcp: Path, destino_udp: Path, puertos_udp: frozenset[int],

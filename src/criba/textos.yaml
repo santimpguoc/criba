@@ -128,6 +128,18 @@ cli.device_line:
 cli.will_run:
   es: "Se ejecutará Nmap contra ese dispositivo: {protocolos}."
   en: "Nmap will be run against that device: {protocolos}."
+cli.will_run_ssh:
+  es: "Si el escaneo TCP detecta SSH, también se listarán los algoritmos que ofrece el servidor (scripts de Nmap ssh2-enum-algos y sshv1)."
+  en: "If the TCP scan detects SSH, the algorithms the server offers will also be listed (Nmap scripts ssh2-enum-algos and sshv1)."
+cli.ssh_not_detected:
+  es: "No se ha detectado SSH en el escaneo TCP: no se listan algoritmos SSH."
+  en: "No SSH detected in the TCP scan: SSH algorithms are not listed."
+cli.commands_ssh:
+  es: "# Escaneo SSH: solo se lanza si el TCP detecta SSH (puertos tomados de tcp.xml; 22 por defecto)"
+  en: "# SSH scan: only run if the TCP scan detects SSH (ports taken from tcp.xml; 22 by default)"
+opt.ssh:
+  es: "XML (-oX) del escaneo SSH"
+  en: "XML (-oX) of the SSH scan"
 cli.own_devices_only:
   es: "Úsalo solo con dispositivos tuyos o con autorización, en una red de pruebas."
   en: "Use it only on devices you own or are authorised to test, on a test network."

@@ -45,7 +45,7 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 
 ## Pendiente
 1. Contrastar un XML real con `method="table"` y más nombres de servicio (la VM solo cubre ftp, ssh y telnet).
-2. Evaluadores por red restantes: C03 a C09, C11, C13 y C18. **Siguiente: C11 (SSH)**, con estos datos ya comprobados (10 nov, Nmap 7.993 contra `vm-prueba`):
+2. Evaluadores por red restantes: C03 a C09, C13 y C18. **C11 (SSH) implementado sin probar en real (10 nov)**: `ssh.py`, `catalogos/ssh/algoritmos_obsoletos.yaml` (borrador sin fuente citable), `ssh.xml` como tercer escaneo. Pendiente de verificar: salida real de `sshv1` (se supone que sin salida = sin SSH 1), `analyze vm-prueba` con el paso SSH y el `no_cumple` con la VM debilitada. Datos de partida (10 nov, Nmap 7.993 contra `vm-prueba`) (10 nov, Nmap 7.993 contra `vm-prueba`):
    - `nmap --script ssh2-enum-algos -p 22 IP -oX f.xml` funciona. En el XML, dentro de `<port>`, hay `<script id="ssh2-enum-algos">` con una `<table key="...">` por categoría (`kex_algorithms`, `server_host_key_algorithms`, `encryption_algorithms`, `mac_algorithms`, `compression_algorithms`) y un `<elem>` por algoritmo. Nmap NO marca ninguno como débil (ofrece `hmac-sha1` y `umac-64` y no avisa), así que la lista de obsoletos tiene que ser de CRIBA.
    - El script solo trata SSH 2. Para SSH 1 falta probar `--script sshv1` (formato de salida sin verificar). El banner de `-sV` también informa "protocol 2.0" (1.99 o 1.x implicarían SSH 1).
    - Sin `-sV`, el servicio sale con `method="table"`: primer XML real con ese método (confirma que no debe contar como identificado).

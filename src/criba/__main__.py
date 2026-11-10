@@ -17,8 +17,11 @@ from .dispositivo import (
     CAMPOS_EDITABLES, RE_ID, DispositivoInvalido, actualizar_dispositivo, cargar_dispositivo, contexto_de,
     crear_dispositivo, eliminar_dispositivo, listar_dispositivos,
 )
-from .ejecucion import NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, ordenes
+from .ejecucion import (
+    NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, orden_ssh, ordenes, puertos_ssh_de,
+)
 from .escaneo import leer_fichero_nmap
+from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
 from .i18n import fijar_idioma, t
 from .informe import a_html, construir_informe
@@ -84,6 +87,8 @@ def _cmd_evaluate(args) -> int:
             tcp=leer_fichero_nmap(args.tcp) if args.tcp else None,
             udp=leer_fichero_nmap(args.udp) if args.udp else None,
             catalogos=cargar_catalogos(_catalogos(args)),
+            ssh=leer_fichero_ssh(args.ssh) if args.ssh else None,
+            algoritmos_ssh=cargar_catalogo_ssh(_catalogos(args)),
         )
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -118,10 +123,36 @@ def _cmd_commands(args) -> int:
     except (CatalogoInvalido, DispositivoInvalido, OSError) as ex:
         return _error(ex)
     print(t("cli.commands_header").rstrip("\n"))
-    for _, o, _ in ordenes(args.nmap or "nmap", d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp):
+    lista = ordenes(args.nmap or "nmap", d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp)
+    try:
+        puertos = puertos_ssh_de(leer_fichero_nmap(str(d.ruta_tcp))) if d.ruta_tcp.is_file() else frozenset()
+    except ValueError:
+        puertos = frozenset()
+    print(t("cli.commands_ssh"))
+    lista.append(orden_ssh(args.nmap or "nmap", d.ip, d.ruta_ssh, puertos or frozenset({22})))
+    for _, o, _ in lista:
         o = [x[:-4] if x.endswith(".tmp") else x for x in o]
         print(" ".join(f'"{x}"' if " " in x else x for x in o))
     return 0
+
+
+def _escanear_ssh(args, nmap: str, d, esc_tcp) -> int:
+    """Si el TCP encontró SSH, lista sus algoritmos. Devuelve el número de fallos (0 o 1)."""
+    d.ruta_ssh.unlink(missing_ok=True)  # un ssh.xml anterior sería de otra ejecución
+    puertos = puertos_ssh_de(esc_tcp)
+    if not puertos:
+        print(t("cli.ssh_not_detected"))
+        return 0
+    print("\n" + t("cli.scan_header", proto="SSH"))
+    _, orden, destino = orden_ssh(nmap, d.ip, d.ruta_ssh, puertos)
+    ok, msg, esc = ejecutar_escaneo(orden, destino, "ssh", tiempo_maximo=args.timeout)
+    if ok:
+        print(t("cli.saved", ruta=destino))
+        if esc is not None and not esc.host_arriba:
+            print(t("cli.host_down", proto="SSH"))
+        return 0
+    print(t("cli.scan_error", proto="SSH", msg=msg))
+    return 1
 
 
 def _cmd_scan(args) -> int:
@@ -136,6 +167,8 @@ def _cmd_scan(args) -> int:
         return 1
     print(t("cli.device_line", id=d.id, nombre=d.nombre, ip=d.ip))
     print(t("cli.will_run", protocolos=" / ".join(p.upper() for p, _, _ in lista)))
+    if any(p == "tcp" for p, _, _ in lista):
+        print(t("cli.will_run_ssh"))
     print(t("cli.own_devices_only"))
     if any(p == "udp" for p, _, _ in lista) and not es_administrador():
         print(t("cli.udp_admin_warning"))
@@ -150,6 +183,8 @@ def _cmd_scan(args) -> int:
             print(t("cli.saved", ruta=destino))
             if esc is not None and not esc.host_arriba:
                 print(t("cli.host_down", proto=proto.upper()))
+            if proto == "tcp":
+                fallos += _escanear_ssh(args, nmap, d, esc)
         else:
             print(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1
@@ -160,7 +195,7 @@ def _cmd_report(args) -> int:
     try:
         m = cargar_matriz(_matriz(args))
         d = cargar_dispositivo(_ruta_dispositivo(args.device))
-        ctx = contexto_de(d, cargar_catalogos(_catalogos(args)))
+        ctx = contexto_de(d, cargar_catalogos(_catalogos(args)), cargar_catalogo_ssh(_catalogos(args)))
         requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -297,6 +332,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     comunes(e)
     e.add_argument("--tcp", help=t("opt.tcp"))
     e.add_argument("--udp", help=t("opt.udp"))
+    e.add_argument("--ssh", help=t("opt.ssh"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")

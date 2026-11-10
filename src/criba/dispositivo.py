@@ -2,6 +2,7 @@
 
   dispositivo.yaml   id, nombre, ip, tipo, fabricante, modelo, firmware, notas
   tcp.xml, udp.xml   salidas de Nmap (-oX), si existen
+  ssh.xml            algoritmos SSH (scripts de Nmap), si el TCP detectó SSH
   aportaciones.yaml  lo aportado por el fabricante o anotado por el operador (ver documental.py)
   informe.json/html  generados por `python -m criba informe`
 
@@ -23,6 +24,7 @@ import yaml
 from .escaneo import leer_fichero_nmap
 from .i18n import t
 from .evaluadores import Contexto
+from .ssh import CatalogoSsh, leer_fichero_ssh
 
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
@@ -55,6 +57,10 @@ class Dispositivo:
     @property
     def ruta_udp(self) -> Path:
         return self.ruta / "udp.xml"
+
+    @property
+    def ruta_ssh(self) -> Path:
+        return self.ruta / "ssh.xml"
 
 
 def validar_ip_privada(ip: str) -> str:
@@ -168,10 +174,12 @@ def cargar_aportaciones(ruta: str | Path) -> dict[str, Any]:
     return raw
 
 
-def contexto_de(dispositivo: Dispositivo, catalogos) -> Contexto:
+def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh | None = None) -> Contexto:
     return Contexto(
         tcp=leer_fichero_nmap(str(dispositivo.ruta_tcp)) if dispositivo.ruta_tcp.is_file() else None,
         udp=leer_fichero_nmap(str(dispositivo.ruta_udp)) if dispositivo.ruta_udp.is_file() else None,
         catalogos=catalogos,
         aportaciones=cargar_aportaciones(dispositivo.ruta),
+        ssh=leer_fichero_ssh(dispositivo.ruta_ssh) if dispositivo.ruta_ssh.is_file() else None,
+        algoritmos_ssh=algoritmos_ssh,
     )

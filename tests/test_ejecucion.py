@@ -13,6 +13,7 @@ from criba.dispositivo import crear_dispositivo
 from criba.ejecucion import NmapNoEncontrado, ejecutar_escaneo, localizar_nmap, ordenes
 
 from test_evaluadores import xml  # XML de Nmap sintético
+from test_ssh import MODERNOS, xml_ssh
 
 RAIZ = Path(__file__).resolve().parents[1]
 CATS = str(RAIZ / "catalogos")
@@ -22,13 +23,14 @@ MATRIZ = str(RAIZ / "matriz" / "criba_matriz_v0.3.yaml")
 def nmap_falso(contenidos=None, codigo=0, lanzadas=None):
     """Sustituye a subprocess.run: escribe el XML sintético donde la orden dice -oX."""
     contenidos = contenidos or {"tcp": xml(), "udp": xml("udp", "161,5683")}
+    contenidos = {"ssh": xml_ssh(), **contenidos}
 
     def ejecutor(orden, shell=False, timeout=None):
         assert shell is False
         if lanzadas is not None:
             lanzadas.append(orden)
         salida = orden[orden.index("-oX") + 1]
-        proto = "udp" if "-sU" in orden else "tcp"
+        proto = "udp" if "-sU" in orden else "ssh" if "--script" in orden else "tcp"
         if codigo == 0:
             Path(salida).write_text(contenidos[proto], encoding="utf-8")
         return subprocess.CompletedProcess(orden, codigo)
@@ -167,6 +169,76 @@ class CliEscanearTest(unittest.TestCase):
     def test_host_vivo_no_avisa(self):
         _, salida, _ = self.correr(["scan", str(self.dis), "--yes"])
         self.assertNotIn("host caído", salida)
+
+    def con_ssh(self, **kw):
+        return {"tcp": xml(puertos=[(22, "open", "ssh", "OpenSSH")]), "udp": xml("udp", "161,5683"), **kw}
+
+    def test_con_ssh_abierto_se_lanza_el_escaneo_ssh_y_c11_se_evalua(self):
+        _, salida, lanzadas = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=None)
+        self.assertEqual(len(lanzadas), 2)  # sin SSH en el TCP: solo TCP y UDP
+        lanz: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_ssh(), lanzadas=lanz))
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(lanz), 3)
+        ssh = next(o for o in lanz if "--script" in o)
+        self.assertEqual(ssh[ssh.index("-p") + 1], "22")
+        self.assertEqual(ssh[-1], "192.168.1.20")
+        self.assertIn("ssh2-enum-algos,sshv1", ssh)
+        self.assertTrue((self.dis / "ssh.xml").is_file())
+        self.assertIn("SSH", salida)
+        import json
+        inf = json.loads((self.dis / "informe.json").read_text(encoding="utf-8"))
+        c11 = next(c for c in inf["controles"] if c["control"] == "CRIBA-C11")
+        self.assertEqual(c11["estado"], "cumple")
+        self.assertIn("22/tcp", c11["evidencia"])
+
+    def test_sin_ssh_no_se_lanza_y_se_borra_el_ssh_xml_antiguo(self):
+        (self.dis / "ssh.xml").write_text("viejo", encoding="utf-8")
+        rc, salida, lanzadas = self.correr(["scan", str(self.dis), "--yes"])
+        self.assertEqual((rc, len(lanzadas)), (0, 2))
+        self.assertFalse((self.dis / "ssh.xml").exists())
+        self.assertIn("No se ha detectado SSH", salida)
+
+    def test_puerto_con_nombre_ssh_sin_identificar_no_lanza_el_escaneo_ssh(self):
+        # method="table": Nmap adivina el servicio por el número de puerto, no lo ha sondeado.
+        tcp = xml(puertos=[(22, "open", "ssh", None, None, "table")])
+        lanz: list = []
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes"],
+                               ejecutor=nmap_falso(self.con_ssh(tcp=tcp), lanzadas=lanz))
+        self.assertEqual((rc, len(lanz)), (0, 2))
+        self.assertFalse((self.dis / "ssh.xml").exists())
+
+    def test_solo_udp_no_toca_ni_lanza_ssh(self):
+        (self.dis / "ssh.xml").write_text("anterior", encoding="utf-8")
+        rc, _, lanzadas = self.correr(["scan", str(self.dis), "--yes", "--udp-only"])
+        self.assertEqual((rc, len(lanzadas)), (0, 1))
+        self.assertEqual((self.dis / "ssh.xml").read_text(encoding="utf-8"), "anterior")
+
+    def test_fallo_del_escaneo_ssh_no_deja_xml_y_no_hay_informe(self):
+        def ejecutor(orden, shell=False, timeout=None):
+            if "--script" in orden:
+                return subprocess.CompletedProcess(orden, 1)
+            return nmap_falso(self.con_ssh())(orden, shell, timeout)
+        (self.dis / "ssh.xml").write_text("viejo", encoding="utf-8")
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=ejecutor)
+        self.assertEqual(rc, 1)
+        self.assertFalse((self.dis / "ssh.xml").exists())
+        self.assertFalse((self.dis / "informe.html").exists())
+        self.assertIn("SSH", salida)
+
+    def test_el_aviso_previo_menciona_ssh_solo_si_hay_tcp(self):
+        _, salida, _ = self.correr(["scan", str(self.dis), "--yes"])
+        self.assertIn("ssh2-enum-algos", salida)
+        _, salida, _ = self.correr(["scan", str(self.dis), "--yes", "--udp-only"])
+        self.assertNotIn("ssh2-enum-algos", salida)
+
+    def test_commands_incluye_el_escaneo_ssh(self):
+        _, salida, _ = self.correr(["commands", str(self.dis)])
+        self.assertIn("ssh2-enum-algos,sshv1", salida)
+        self.assertIn("22", salida)
+        (self.dis / "tcp.xml").write_text(xml(puertos=[(2222, "open", "ssh", "OpenSSH")]), encoding="utf-8")
+        _, salida, _ = self.correr(["commands", str(self.dis)])
+        self.assertIn("2222", salida)
 
     def test_orden_con_ip_del_dispositivo_y_sin_shell(self):
         _, _, lanzadas = self.correr(["scan", str(self.dis), "--yes"])
