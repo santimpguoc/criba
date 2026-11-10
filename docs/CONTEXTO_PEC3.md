@@ -45,7 +45,12 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 
 ## Pendiente
 1. Contrastar un XML real con `method="table"` y más nombres de servicio (la VM solo cubre ftp, ssh y telnet).
-2. Evaluadores por red restantes: C03 a C09, C11, C13 y C18. C03 y C07 nunca devuelven cumple desde la red.
+2. Evaluadores por red restantes: C03 a C09, C11, C13 y C18. **Siguiente: C11 (SSH)**, con estos datos ya comprobados (10 nov, Nmap 7.993 contra `vm-prueba`):
+   - `nmap --script ssh2-enum-algos -p 22 IP -oX f.xml` funciona. En el XML, dentro de `<port>`, hay `<script id="ssh2-enum-algos">` con una `<table key="...">` por categoría (`kex_algorithms`, `server_host_key_algorithms`, `encryption_algorithms`, `mac_algorithms`, `compression_algorithms`) y un `<elem>` por algoritmo. Nmap NO marca ninguno como débil (ofrece `hmac-sha1` y `umac-64` y no avisa), así que la lista de obsoletos tiene que ser de CRIBA.
+   - El script solo trata SSH 2. Para SSH 1 falta probar `--script sshv1` (formato de salida sin verificar). El banner de `-sV` también informa "protocol 2.0" (1.99 o 1.x implicarían SSH 1).
+   - Sin `-sV`, el servicio sale con `method="table"`: primer XML real con ese método (confirma que no debe contar como identificado).
+   - Diseño previsto: tercer escaneo `ssh.xml` contra los puertos con servicio `ssh` abiertos en el TCP; catálogo `algoritmos_ssh_obsoletos.yaml` en borrador (patrones tipo `*-cbc`, `arcfour*`, `hmac-md5*`, kex y claves SHA-1, `3des-cbc`, `ssh-dss`); precondición PRE-SSH-ENUMERACION-COMPLETA = las cuatro categorías principales no vacías; sin SSH abierto y TCP válido, cumple por ausencia.
+   - Para probar el `no_cumple` hay que debilitar a propósito el `sshd_config` de la VM (añadir cifrados CBC y kex SHA-1). C03 y C07 nunca devuelven cumple desde la red.
 3. Informe: añadir la evidencia que pide cada control en `evidencia_registrada`, y una vista comparativa de varios dispositivos.
 4. Entorno de referencia (Santi puede usar VirtualBox).
 5. `LICENSE` (Apache-2.0), `git init`, revisión de `AI-USAGE.md` por Santi.
@@ -53,6 +58,7 @@ La v0.2 queda intacta como versión de la PEC2. Corrección de la v0.2: C14 ten�
 
 ## Decisiones abiertas (confirmar con el director)
 - UDP con host caído = sin evidencia (ver arriba).
+- C11: fuente de la lista de obsoletos (no se ha podido consultar la página de OpenSSH desde el entorno; buscar fuente citable); si `hmac-sha1` y `umac-64` cuentan como obsoletos (OpenSSH 9.6 por defecto los ofrece: incluirlos haría no_cumple una instalación por defecto); ausencia de salida de `sshv1` = no hay SSH 1 (suposición).
 - C02: se compara por número de puerto, no por nombre de servicio (el nombre lo informa el dispositivo); solo TCP, como pide la comprobación de la matriz; una lista mal formada se trata como no aportada y se explica en la evidencia; una lista vacía bien formada es válida.
 - Puertos `filtered` y `open|filtered` hacen no concluyente el escaneo (más estricto que el texto de la matriz).
 - Lista de puertos UDP: no existe en la matriz; propuesta 161 y 5683 en `catalogos/protocolos_sin_cifrar.yaml`.
