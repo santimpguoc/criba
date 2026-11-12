@@ -118,12 +118,17 @@ class CliEscanearTest(unittest.TestCase):
         self.nmap.start()
         self.addCleanup(self.nmap.stop)
 
-    def correr(self, args, ejecutor=None, respuesta="s"):
+    def correr(self, args, ejecutor=None, respuesta="s", sondeo=None):
         buf = io.StringIO()
         lanzadas: list = []
         ej = ejecutor or nmap_falso(lanzadas=lanzadas)
         orig = cli.ejecutar_escaneo
+
+        def sin_red(*a, **k):  # las pruebas nunca abren conexiones reales
+            raise AssertionError("sondeo MQTT inesperado")
+
         with mock.patch.object(cli, "ejecutar_escaneo", lambda *a, **k: orig(*a, ejecutor=ej, **k)), \
+             mock.patch.object(cli.sondeo_mqtt, "sondear", sondeo or sin_red), \
              mock.patch("builtins.input", return_value=respuesta), redirect_stdout(buf):
             rc = cli.main(args + ["--catalogs", CATS, "--matrix", MATRIZ])
         return rc, buf.getvalue(), lanzadas
@@ -207,6 +212,85 @@ class CliEscanearTest(unittest.TestCase):
                                ejecutor=nmap_falso(self.con_ssh(tcp=tcp), lanzadas=lanz))
         self.assertEqual((rc, len(lanz)), (0, 2))
         self.assertFalse((self.dis / "ssh.xml").exists())
+
+    def con_mqtt(self, servicio="mqtt", tunel=None, metodo=None):
+        return {"tcp": xml(puertos=[(1883, "open", servicio, "Mosquitto", tunel, metodo)]), "udp": xml("udp", "161,5683")}
+
+    def sondeo_falso(self, llamadas, **kw):
+        from criba.mqtt import SondeoMqtt, SondeoPuerto
+
+        def sondear(ip, puertos, **_):
+            llamadas.append((ip, dict(puertos)))
+            return SondeoMqtt(ip, "2026-11-12T08:00:00+00:00",
+                              tuple(SondeoPuerto(n, tls, **kw) for n, tls in sorted(puertos.items())))
+        return sondear
+
+    def c06(self):
+        import json
+        inf = json.loads((self.dis / "informe.json").read_text(encoding="utf-8"))
+        return next(c for c in inf["controles"] if c["control"] == "CRIBA-C06")
+
+    def test_con_mqtt_abierto_se_sondea_y_c06_no_cumple_si_acepta_anonimos(self):
+        ll: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_mqtt()),
+                                    sondeo=self.sondeo_falso(ll, resultado="connack", codigo_connack=0,
+                                                             suscripcion="aceptada", codigo_suback=0))
+        self.assertEqual(rc, 0)
+        self.assertEqual(ll, [("192.168.1.20", {1883: False})])  # solo la IP registrada y el puerto del TCP
+        self.assertTrue((self.dis / "mqtt.json").is_file())
+        self.assertFalse((self.dis / "mqtt.json.tmp").exists())
+        self.assertIn("1883/tcp: connack", salida)
+        c = self.c06()
+        self.assertEqual(c["estado"], "no_cumple")
+        self.assertEqual(c["evidencia"]["1883/tcp"]["codigo_de_retorno_connack"], 0)
+
+    def test_mqtt_que_rechaza_anonimos_cumple(self):
+        rc, _, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_mqtt()),
+                               sondeo=self.sondeo_falso([], resultado="connack", codigo_connack=5))
+        self.assertEqual((rc, self.c06()["estado"]), (0, "cumple"))
+
+    def test_mqtt_sobre_tls_se_sondea_con_tls(self):
+        ll: list = []
+        self.correr(["scan", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_mqtt(tunel="ssl")),
+                    sondeo=self.sondeo_falso(ll, resultado="connack", codigo_connack=5))
+        self.assertEqual(ll[0][1], {1883: True})
+
+    def test_sin_mqtt_no_se_sondea_y_se_borra_el_mqtt_json_antiguo(self):
+        (self.dis / "mqtt.json").write_text("viejo", encoding="utf-8")
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"])
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.dis / "mqtt.json").exists())
+        self.assertIn("No se ha detectado MQTT", salida)
+        self.assertEqual(self.c06()["estado"], "cumple")  # ausencia con escaneo válido
+
+    def test_nombre_real_de_mosquitto_se_sondea(self):
+        ll: list = []
+        self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_mqtt("mosquitto version 2.0.18")),
+                    sondeo=self.sondeo_falso(ll, resultado="connack", codigo_connack=0, suscripcion="aceptada", codigo_suback=0))
+        self.assertEqual(ll, [("192.168.1.20", {1883: False})])
+        self.assertEqual(self.c06()["estado"], "no_cumple")
+
+    def test_otro_servicio_en_otro_puerto_no_se_sondea(self):
+        tcp = {"tcp": xml(puertos=[(8080, "open", "http", "nginx")]), "udp": xml("udp", "161,5683")}
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes"], ejecutor=nmap_falso(tcp))  # sin_red fallaría
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.dis / "mqtt.json").exists())
+
+    def test_solo_udp_no_toca_el_mqtt_json(self):
+        (self.dis / "mqtt.json").write_text("anterior", encoding="utf-8")
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes", "--udp-only"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.dis / "mqtt.json").read_text(encoding="utf-8"), "anterior")
+
+    def test_fallo_del_tcp_no_sondea_mqtt(self):
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes", "--tcp-only"], ejecutor=nmap_falso(self.con_mqtt(), codigo=1))
+        self.assertEqual(rc, 1)
+
+    def test_el_aviso_previo_menciona_mqtt_solo_si_hay_tcp(self):
+        _, con, _ = self.correr(["scan", str(self.dis)], respuesta="n")
+        _, sin, _ = self.correr(["scan", str(self.dis), "--udp-only"], respuesta="n")
+        self.assertIn("MQTT", con)
+        self.assertNotIn("MQTT", sin)
 
     def test_solo_udp_no_toca_ni_lanza_ssh(self):
         (self.dis / "ssh.xml").write_text("anterior", encoding="utf-8")

@@ -21,6 +21,7 @@ from .ejecucion import (
     NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, orden_ssh, ordenes, puertos_ssh_de,
 )
 from .escaneo import leer_fichero_nmap
+from . import mqtt as sondeo_mqtt
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
 from .i18n import fijar_idioma, t
@@ -89,6 +90,7 @@ def _cmd_evaluate(args) -> int:
             catalogos=cargar_catalogos(_catalogos(args)),
             ssh=leer_fichero_ssh(args.ssh) if args.ssh else None,
             algoritmos_ssh=cargar_catalogo_ssh(_catalogos(args)),
+            mqtt=sondeo_mqtt.leer_fichero_mqtt(args.mqtt) if args.mqtt else None,
         )
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -133,6 +135,7 @@ def _cmd_commands(args) -> int:
     for _, o, _ in lista:
         o = [x[:-4] if x.endswith(".tmp") else x for x in o]
         print(" ".join(f'"{x}"' if " " in x else x for x in o))
+    print(t("cli.commands_mqtt"))
     return 0
 
 
@@ -155,6 +158,22 @@ def _escanear_ssh(args, nmap: str, d, esc_tcp) -> int:
     return 1
 
 
+def _sondear_mqtt(d, esc_tcp) -> None:
+    """Si el TCP encontró MQTT, prueba la conexión anónima. Un puerto sin respuesta queda anotado, no es un fallo."""
+    d.ruta_mqtt.unlink(missing_ok=True)  # un mqtt.json anterior sería de otra ejecución
+    puertos = sondeo_mqtt.puertos_mqtt_de(esc_tcp)
+    if not puertos:
+        print(t("cli.mqtt_not_detected"))
+        return
+    print("\n" + t("cli.scan_header", proto="MQTT"))
+    s = sondeo_mqtt.sondear(d.ip, puertos)
+    for p in s.puertos:
+        print(t("cli.mqtt_port", puerto=p.numero, resultado=p.resultado,
+                connack="-" if p.codigo_connack is None else p.codigo_connack, suscripcion=p.suscripcion or "-"))
+    sondeo_mqtt.guardar(s, d.ruta_mqtt)
+    print(t("cli.saved", ruta=d.ruta_mqtt))
+
+
 def _cmd_scan(args) -> int:
     try:
         d, puertos_udp = _plan(args)
@@ -169,6 +188,7 @@ def _cmd_scan(args) -> int:
     print(t("cli.will_run", protocolos=" / ".join(p.upper() for p, _, _ in lista)))
     if any(p == "tcp" for p, _, _ in lista):
         print(t("cli.will_run_ssh"))
+        print(t("cli.will_run_mqtt"))
     print(t("cli.own_devices_only"))
     if any(p == "udp" for p, _, _ in lista) and not es_administrador():
         print(t("cli.udp_admin_warning"))
@@ -185,6 +205,7 @@ def _cmd_scan(args) -> int:
                 print(t("cli.host_down", proto=proto.upper()))
             if proto == "tcp":
                 fallos += _escanear_ssh(args, nmap, d, esc)
+                _sondear_mqtt(d, esc)
         else:
             print(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1
@@ -333,6 +354,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--tcp", help=t("opt.tcp"))
     e.add_argument("--udp", help=t("opt.udp"))
     e.add_argument("--ssh", help=t("opt.ssh"))
+    e.add_argument("--mqtt", help=t("opt.mqtt"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")

@@ -3,6 +3,7 @@
   dispositivo.yaml   id, nombre, ip, tipo, fabricante, modelo, firmware, notas
   tcp.xml, udp.xml   salidas de Nmap (-oX), si existen
   ssh.xml            algoritmos SSH (scripts de Nmap), si el TCP detectó SSH
+  mqtt.json          sondeo MQTT de CRIBA (conexión anónima), si el TCP detectó MQTT
   aportaciones.yaml  lo aportado por el fabricante o anotado por el operador (ver documental.py)
   informe.json/html  generados por `python -m criba informe`
 
@@ -24,6 +25,7 @@ import yaml
 from .escaneo import leer_fichero_nmap
 from .i18n import t
 from .evaluadores import Contexto
+from .mqtt import leer_fichero_mqtt
 from .ssh import CatalogoSsh, leer_fichero_ssh
 
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
@@ -61,6 +63,10 @@ class Dispositivo:
     @property
     def ruta_ssh(self) -> Path:
         return self.ruta / "ssh.xml"
+
+    @property
+    def ruta_mqtt(self) -> Path:
+        return self.ruta / "mqtt.json"
 
 
 def validar_ip_privada(ip: str) -> str:
@@ -182,4 +188,5 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         aportaciones=cargar_aportaciones(dispositivo.ruta),
         ssh=leer_fichero_ssh(dispositivo.ruta_ssh) if dispositivo.ruta_ssh.is_file() else None,
         algoritmos_ssh=algoritmos_ssh,
+        mqtt=leer_fichero_mqtt(dispositivo.ruta_mqtt) if dispositivo.ruta_mqtt.is_file() else None,
     )

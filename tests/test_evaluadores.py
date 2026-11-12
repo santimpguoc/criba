@@ -145,6 +145,17 @@ class C10Test(unittest.TestCase):
         c = ctx(xml(puertos=[(1883, "open", "mqtt")]), UDP_OK)
         self.assertEqual(est("CRIBA-C10", c), Estado.NO_CUMPLE)
 
+    def test_mosquitto_con_su_nombre_real_sin_tls(self):
+        # Nmap 7.993 contra mosquitto 2.0.18 (12/11/2026): name="mosquitto version 2.0.18"
+        c = ctx(xml(puertos=[(1883, "open", "mosquitto version 2.0.18")]), UDP_OK)
+        self.assertEqual(est("CRIBA-C10", c), Estado.NO_CUMPLE)
+        c = ctx(xml(puertos=[(8883, "open", "mosquitto version 2.0.18", None, "ssl")]), UDP_OK)
+        self.assertEqual(est("CRIBA-C10", c), Estado.CUMPLE)
+
+    def test_el_patron_no_casa_con_nombres_parecidos(self):
+        c = ctx(xml(puertos=[(1883, "open", "no-mosquitto"), (80, "open", "mqtt-proxy")]), UDP_OK)
+        self.assertEqual(est("CRIBA-C10", c), Estado.CUMPLE)
+
     def test_mqtt_con_tunel_ssl_no_cuenta(self):
         c = ctx(xml(puertos=[(8883, "open", "mqtt", None, "ssl")]), UDP_OK)
         self.assertEqual(est("CRIBA-C10", c), Estado.CUMPLE)

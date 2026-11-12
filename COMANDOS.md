@@ -25,11 +25,11 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `device show ID` | Muestra todos los campos de un dispositivo. |
 | `device set ID CAMPO VALOR` | Cambia `name`, `type`, `ip`, `manufacturer`, `model`, `firmware` o `notes`. El `id` no se cambia. Si cambia la IP avisa de que los escaneos guardados son de la IP anterior. |
 | `device remove ID [--yes]` | Borra la carpeta del dispositivo (escaneos, aportaciones e informes) tras confirmar. Solo si contiene un `dispositivo.yaml` válido. |
-| `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Si el TCP identifica un servicio SSH, lanza además un escaneo de algoritmos SSH (`ssh2-enum-algos`, `sshv1`) y guarda `ssh.xml`; sin SSH detectado borra el `ssh.xml` anterior. Pide confirmación. |
+| `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Si el TCP identifica un servicio SSH, lanza además un escaneo de algoritmos SSH (`ssh2-enum-algos`, `sshv1`) y guarda `ssh.xml`; sin SSH detectado borra el `ssh.xml` anterior. Si identifica MQTT, CRIBA prueba una conexión anónima al broker y una suscripción a `#` (sin Nmap; no publica ni guarda mensajes) y guarda `mqtt.json`. Pide confirmación. |
 | `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos y aportaciones). No toca la red. |
 | `analyze ID` | `scan` y luego `report`. Si el escaneo falla, no genera informe. |
 | `commands ID` | Muestra los comandos de Nmap equivalentes (TCP, UDP y SSH), sin ejecutarlos. |
-| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`), salida JSON (uso avanzado). |
+| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`, `--mqtt`), salida JSON (uso avanzado). |
 | `validate MATRIZ` | Comprueba que un fichero de matriz es correcto. |
 | `config [list\|get\|set\|path]` | Consulta o cambia la configuración (ver abajo). |
 
@@ -67,5 +67,6 @@ python -m criba config path               # ruta del fichero de configuración
 
 - Solo se escanea la IP privada guardada en `dispositivo.yaml`; no se acepta una IP suelta en la línea de órdenes.
 - Nmap se lanza sin shell, con argumentos fijos.
+- El sondeo MQTT es un único intento por puerto (conexión sin credenciales, suscripción de prueba y desconexión), solo contra los puertos donde el TCP identificó MQTT (y 1883 u 8883 si Nmap no los identificó). No publica nada y descarta los mensajes que reciba.
 - Siempre hay confirmación, salvo `--yes`.
 - El resultado solo se guarda si Nmap termina bien y el XML es válido y completo; un escaneo a medias nunca sustituye al anterior.

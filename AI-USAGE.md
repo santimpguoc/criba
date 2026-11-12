@@ -19,3 +19,4 @@ Las decisiones de diseño (arquitectura dirigida por la matriz, alcance de red I
 | src/criba/ejecucion.py, COMANDOS.md, tests/test_ejecucion.py (y reescritura de __main__.py) | Claude (asistente) | Pendiente |
 | src/criba/i18n.py, config.py, textos.yaml, tests/test_i18n.py, tests/test_config.py, tests/test_dispositivos.py, tests/aislar.py (y cambios en __main__, motor, informe, dispositivo, ejecucion) | Claude (asistente) | Pendiente; revisar las traducciones al inglés |
 | src/criba/ssh.py, catalogos/ssh/algoritmos_obsoletos.yaml (lista en borrador, sin fuente), tests/test_ssh.py y cambios de C02/C11 en evaluadores.py, ejecucion.py, dispositivo.py, __main__.py | Claude (asistente) | Pendiente; decidir fuente y contenido de la lista de algoritmos |
+| src/criba/mqtt.py, tests/test_mqtt.py y cambios de C06 en evaluadores.py, dispositivo.py, __main__.py, textos.yaml, tests/test_ejecucion.py | Claude (asistente) | Pendiente; probar contra un broker real |

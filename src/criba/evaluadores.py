@@ -1,7 +1,8 @@
 """Evaluadores por control: reducen las observaciones (escaneos, catálogos) a `Senales` para el motor.
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
-Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo) C02 (escaneo y lista declarada) y C11 (escaneo SSH y catálogo de algoritmos).
+Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C06 (sondeo MQTT)
+y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -9,6 +10,7 @@ de transporte. Los datos del dispositivo son entradas no fiables y solo se compa
 
 from __future__ import annotations
 
+import fnmatch
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 
@@ -17,6 +19,7 @@ from .documental import DOCUMENTALES, declaracion_servicios, senales_c15, senale
 from .escaneo import Escaneo, Puerto, precondiciones_tcp, precondiciones_udp
 from .matriz import Matriz
 from .motor import Resultado, Senales, evaluar
+from .mqtt import SondeoMqtt, puertos_mqtt_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 
 
@@ -30,6 +33,7 @@ class Contexto:
     aportaciones: Mapping[str, Any] = field(default_factory=dict)
     ssh: EscaneoSsh | None = None
     algoritmos_ssh: CatalogoSsh | None = None
+    mqtt: SondeoMqtt | None = None
 
 
 @dataclass(frozen=True)
@@ -41,7 +45,8 @@ class ResultadoConEvidencia:
 def _coincide(p: Puerto, entrada: Mapping[str, Any]) -> bool:
     if not p.abierto or not p.identificado:
         return False
-    if p.protocolo != entrada["protocolo"] or (p.servicio or "").lower() != entrada["servicio"]:
+    # El 'servicio' del catálogo es un nombre exacto o un patrón con comodines ("mosquitto*").
+    if p.protocolo != entrada["protocolo"] or not fnmatch.fnmatchcase((p.servicio or "").lower(), entrada["servicio"]):
         return False
     if entrada.get("solo_sin_tls") and (p.tunel or "").lower() == "ssl":
         return False
@@ -151,6 +156,44 @@ def _c02(ctx: Contexto):
     return senales, ev
 
 
+def _c06(ctx: Contexto):
+    """Broker MQTT con acceso anónimo. Sin MQTT abierto y con el escaneo TCP válido, la regla 0 da cumple.
+    Con MQTT: no cumple si algún puerto acepta conexión y suscripción anónimas; cumple si todos rechazan la conexión
+    anónima de forma explícita. Conexión aceptada con la suscripción rechazada o sin respuesta: ni lo uno ni lo otro."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    puertos = puertos_mqtt_de(ctx.tcp)
+    if ctx.tcp is not None and not puertos:
+        pre["PRE-MQTT-CONEXION-RESUELTA"] = False  # no aplica; la regla 0 ignora las precondiciones propias
+        return Senales(precondiciones=pre, servicio_presente=False), {"puertos_mqtt": []}
+    por_puerto = {n: (ctx.mqtt.puerto(n) if ctx.mqtt is not None else None) for n in sorted(puertos)}
+    sondeados = [p for p in por_puerto.values() if p is not None]
+    todos = bool(puertos) and len(sondeados) == len(por_puerto)
+    resuelta = todos and all(p.conexion_resuelta for p in sondeados)
+    pre["PRE-MQTT-CONEXION-RESUELTA"] = resuelta
+    incumplimiento = any(p.anonimo_aceptado for p in sondeados)
+    ev: dict[str, Any] = {"puertos_mqtt": sorted(puertos)}
+    for n, p in por_puerto.items():
+        if p is None:
+            ev[f"{n}/tcp"] = "sin datos del sondeo MQTT"
+            continue
+        ev[f"{n}/tcp"] = {
+            "protocolo": "mqtt sobre TLS" if p.tls else "mqtt",
+            "resultado": p.resultado,
+            "codigo_de_retorno_connack": p.codigo_connack,
+            "suscripcion_probada": p.suscripcion or "no probada",
+            "codigo_de_retorno_suback": p.codigo_suback,
+        }
+    if ctx.mqtt is not None:
+        ev["herramienta"] = "sondeo MQTT de CRIBA (conexión anónima y suscripción a '#')"
+        ev["fecha"] = ctx.mqtt.fecha
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=incumplimiento,
+        evidencia_positiva=resuelta and all(p.rechazo_explicito for p in sondeados),
+    ), ev
+
+
 def _c11(ctx: Contexto):
     """Configuración criptográfica de SSH. Sin SSH abierto y con el escaneo TCP válido, la regla 0 da cumple.
     Con SSH: hace falta el escaneo SSH completo de todos sus puertos; no cumple si admite SSH 1 o ofrece algún
@@ -205,6 +248,7 @@ def _c11(ctx: Contexto):
 EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C01": _c01,
     "CRIBA-C02": _c02,
+    "CRIBA-C06": _c06,
     "CRIBA-C10": _c10,
     "CRIBA-C11": _c11,
     "CRIBA-C12": _c12,
