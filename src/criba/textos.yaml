@@ -149,6 +149,24 @@ cli.mqtt_port:
 cli.commands_mqtt:
   es: "# Sondeo MQTT: lo hace CRIBA sin Nmap (scan o analyze), solo si el TCP detecta MQTT"
   en: "# MQTT probe: done by CRIBA itself, without Nmap (scan or analyze), only if the TCP scan detects MQTT"
+cli.will_run_http:
+  es: "Si detecta una interfaz web, CRIBA pedirá sin autenticación una lista de rutas de administración (solo GET; no envía formularios ni guarda contenido)."
+  en: "If it detects a web interface, CRIBA will request a list of administration paths without authentication (GET only; it submits no forms and stores no content)."
+cli.http_not_detected:
+  es: "No se ha detectado interfaz web en el escaneo TCP: no se prueban rutas de administración."
+  en: "No web interface detected in the TCP scan: administration paths are not tested."
+cli.http_no_catalog:
+  es: "Falta la lista de rutas de administración (catalogos/http/rutas_admin.yaml): no se prueban."
+  en: "The list of administration paths is missing (catalogos/http/rutas_admin.yaml): they are not tested."
+cli.http_port:
+  es: "{puerto}/tcp: {rutas} rutas probadas; piden autenticación: {protegidas}; accesibles sin autenticar: {accesibles}; sin respuesta: {sin_respuesta}"
+  en: "{puerto}/tcp: {rutas} paths tested; requiring authentication: {protegidas}; accessible without authentication: {accesibles}; no response: {sin_respuesta}"
+cli.commands_http:
+  es: "# Sondeo de rutas de administración: lo hace CRIBA sin Nmap (scan o analyze), solo si el TCP detecta interfaz web"
+  en: "# Administration path probe: done by CRIBA itself, without Nmap (scan or analyze), only if the TCP scan detects a web interface"
+opt.http:
+  es: "http.json del sondeo de rutas de administración"
+  en: "http.json of the administration path probe"
 opt.mqtt:
   es: "mqtt.json del sondeo MQTT"
   en: "mqtt.json of the MQTT probe"

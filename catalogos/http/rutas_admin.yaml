@@ -1,0 +1,30 @@
+# Lista de rutas de administración conocidas que CRIBA pide sin autenticación (control CRIBA-C05).
+#
+# DECISIONES PENDIENTES (se declaran como limitaciones en la memoria):
+#   - La lista es una propuesta mínima sin fuente citable: rutas genéricas habituales en interfaces de administración
+#     de dispositivos. No cubre rutas propias de cada fabricante.
+#   - "portada: true" marca rutas que no son de administración por sí mismas (la raíz): si piden autenticación cuentan
+#     como evidencia de que la interfaz está protegida, pero que respondan con contenido no es un incumplimiento.
+#   - Cada ruta se prueba una sola vez con GET. No se prueban variantes de mayúsculas ni extensiones.
+nombre: rutas_admin
+version: "0.1-borrador"
+fecha: "2026-11-12"
+estado: borrador
+fuente: "Pendiente de decidir. Propuesta propia de rutas genéricas de administración."
+rutas:
+  - ruta: /
+    portada: true
+  - ruta: /admin
+  - ruta: /admin/
+  - ruta: /administrator
+  - ruta: /config
+  - ruta: /configuration
+  - ruta: /settings
+  - ruta: /setup
+  - ruta: /system
+  - ruta: /management
+  - ruta: /status
+  - ruta: /cgi-bin/
+  - ruta: /api/config
+  - ruta: /api/settings
+  - ruta: /api/system

@@ -1,8 +1,8 @@
 """Evaluadores por control: reducen las observaciones (escaneos, catálogos) a `Senales` para el motor.
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
-Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C06 (sondeo MQTT)
-y C11 (escaneo SSH y catálogo de algoritmos).
+Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C05 (sondeo de rutas
+de administración), C06 (sondeo MQTT) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -20,6 +20,7 @@ from .escaneo import Escaneo, Puerto, precondiciones_tcp, precondiciones_udp
 from .matriz import Matriz
 from .motor import Resultado, Senales, evaluar
 from .mqtt import SondeoMqtt, puertos_mqtt_de
+from .rutas import CatalogoRutas, SondeoHttp, puertos_web_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 
 
@@ -34,6 +35,8 @@ class Contexto:
     ssh: EscaneoSsh | None = None
     algoritmos_ssh: CatalogoSsh | None = None
     mqtt: SondeoMqtt | None = None
+    http: SondeoHttp | None = None
+    rutas_admin: CatalogoRutas | None = None
 
 
 @dataclass(frozen=True)
@@ -156,6 +159,66 @@ def _c02(ctx: Contexto):
     return senales, ev
 
 
+def _c05(ctx: Contexto):
+    """Interfaz de administración sin autenticación. Sin interfaz web y con el escaneo TCP válido, la regla 0 da cumple.
+    Con interfaz web: no cumple si alguna ruta de administración responde con contenido sin autenticar. Cumple solo si
+    se han probado todas las rutas del catálogo en todos los puertos web, todas las respuestas son interpretables y
+    en cada puerto alguna ruta exige autenticación (o todo el puerto redirige a HTTPS). Si ninguna ruta existe, la
+    lista no cubre la interfaz y no hay evidencia suficiente."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    puertos = puertos_web_de(ctx.tcp)
+    if ctx.tcp is not None and not puertos:
+        pre["PRE-RUTAS-PROBADAS"] = False  # no aplica; la regla 0 ignora las precondiciones propias
+        return Senales(precondiciones=pre, servicio_presente=False), {"puertos_web": []}
+    cat, sondeo = ctx.rutas_admin, ctx.http
+    por_puerto = {n: (sondeo.puerto(n) if sondeo is not None else None) for n in sorted(puertos)}
+    ev: dict[str, Any] = {"puertos_web": sorted(puertos)}
+    probadas = cat is not None and bool(puertos)
+    incumplimiento = False
+    positiva = True
+    for n, pw in por_puerto.items():
+        if pw is None:
+            ev[f"{n}/tcp"] = "sin datos del sondeo de rutas"
+            probadas = positiva = False
+            continue
+        clases = {r.ruta: pw.clase_de(r) for r in pw.rutas}
+        if cat is not None:
+            del_catalogo = [clases.get(r, "sin_respuesta") for r in cat.rutas]
+            if any(c == "sin_respuesta" for c in del_catalogo):
+                probadas = False
+            accesibles = sorted(r for r, c in clases.items() if c == "accesible" and r not in cat.portadas)
+            incumplimiento = incumplimiento or bool(accesibles)
+            publicas = sorted(r for r, c in clases.items() if c == "accesible" and r in cat.portadas)
+            if "no_interpretable" in del_catalogo:
+                positiva = False
+            utiles = [c for r, c in zip(cat.rutas, del_catalogo) if not (c == "accesible" and r in cat.portadas)]
+            if "protegida" not in utiles and not (utiles and all(c == "redirige_https" for c in utiles)):
+                positiva = False  # ninguna ruta pide autenticación: la lista no cubre la interfaz
+        else:
+            accesibles, publicas = [], []
+        ev[f"{n}/tcp"] = {
+            "protocolo": "https" if pw.tls else "http",
+            "rutas_probadas": [r.ruta for r in pw.rutas],
+            "codigos_de_respuesta": {r.ruta: r.codigo for r in pw.rutas},
+            "clasificacion": clases,
+            "rutas_accesibles_sin_autenticar": accesibles,
+            "portada_con_contenido_publico": publicas,
+            "responde_200_a_cualquier_ruta": pw.responde_200_a_todo,
+        }
+    pre["PRE-RUTAS-PROBADAS"] = probadas
+    if sondeo is not None:
+        ev["version_lista_rutas"] = sondeo.catalogo
+        ev["fecha"] = sondeo.fecha
+        ev["condiciones_red"] = "peticiones GET sin credenciales desde la red local, sin seguir redirecciones"
+    ev["catalogo_rutas"] = f"{cat.nombre}@{cat.version} ({cat.estado})" if cat else "no disponible"
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=incumplimiento,
+        evidencia_positiva=probadas and positiva and not incumplimiento,
+    ), ev
+
+
 def _c06(ctx: Contexto):
     """Broker MQTT con acceso anónimo. Sin MQTT abierto y con el escaneo TCP válido, la regla 0 da cumple.
     Con MQTT: no cumple si algún puerto acepta conexión y suscripción anónimas; cumple si todos rechazan la conexión
@@ -248,6 +311,7 @@ def _c11(ctx: Contexto):
 EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C01": _c01,
     "CRIBA-C02": _c02,
+    "CRIBA-C05": _c05,
     "CRIBA-C06": _c06,
     "CRIBA-C10": _c10,
     "CRIBA-C11": _c11,

@@ -3,6 +3,7 @@
   dispositivo.yaml   id, nombre, ip, tipo, fabricante, modelo, firmware, notas
   tcp.xml, udp.xml   salidas de Nmap (-oX), si existen
   ssh.xml            algoritmos SSH (scripts de Nmap), si el TCP detectó SSH
+  http.json          sondeo de rutas de administración de CRIBA, si el TCP detectó interfaz web
   mqtt.json          sondeo MQTT de CRIBA (conexión anónima), si el TCP detectó MQTT
   aportaciones.yaml  lo aportado por el fabricante o anotado por el operador (ver documental.py)
   informe.json/html  generados por `python -m criba informe`
@@ -26,6 +27,7 @@ from .escaneo import leer_fichero_nmap
 from .i18n import t
 from .evaluadores import Contexto
 from .mqtt import leer_fichero_mqtt
+from .rutas import CatalogoRutas, leer_fichero_http
 from .ssh import CatalogoSsh, leer_fichero_ssh
 
 RE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
@@ -67,6 +69,10 @@ class Dispositivo:
     @property
     def ruta_mqtt(self) -> Path:
         return self.ruta / "mqtt.json"
+
+    @property
+    def ruta_http(self) -> Path:
+        return self.ruta / "http.json"
 
 
 def validar_ip_privada(ip: str) -> str:
@@ -180,7 +186,8 @@ def cargar_aportaciones(ruta: str | Path) -> dict[str, Any]:
     return raw
 
 
-def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh | None = None) -> Contexto:
+def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh | None = None,
+                rutas_admin: CatalogoRutas | None = None) -> Contexto:
     return Contexto(
         tcp=leer_fichero_nmap(str(dispositivo.ruta_tcp)) if dispositivo.ruta_tcp.is_file() else None,
         udp=leer_fichero_nmap(str(dispositivo.ruta_udp)) if dispositivo.ruta_udp.is_file() else None,
@@ -189,4 +196,6 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         ssh=leer_fichero_ssh(dispositivo.ruta_ssh) if dispositivo.ruta_ssh.is_file() else None,
         algoritmos_ssh=algoritmos_ssh,
         mqtt=leer_fichero_mqtt(dispositivo.ruta_mqtt) if dispositivo.ruta_mqtt.is_file() else None,
+        http=leer_fichero_http(dispositivo.ruta_http) if dispositivo.ruta_http.is_file() else None,
+        rutas_admin=rutas_admin,
     )

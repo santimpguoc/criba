@@ -22,6 +22,7 @@ from .ejecucion import (
 )
 from .escaneo import leer_fichero_nmap
 from . import mqtt as sondeo_mqtt
+from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
 from .i18n import fijar_idioma, t
@@ -91,6 +92,8 @@ def _cmd_evaluate(args) -> int:
             ssh=leer_fichero_ssh(args.ssh) if args.ssh else None,
             algoritmos_ssh=cargar_catalogo_ssh(_catalogos(args)),
             mqtt=sondeo_mqtt.leer_fichero_mqtt(args.mqtt) if args.mqtt else None,
+            http=sondeo_http.leer_fichero_http(args.http) if args.http else None,
+            rutas_admin=sondeo_http.cargar_catalogo_rutas(_catalogos(args)),
         )
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -136,6 +139,7 @@ def _cmd_commands(args) -> int:
         o = [x[:-4] if x.endswith(".tmp") else x for x in o]
         print(" ".join(f'"{x}"' if " " in x else x for x in o))
     print(t("cli.commands_mqtt"))
+    print(t("cli.commands_http"))
     return 0
 
 
@@ -174,6 +178,27 @@ def _sondear_mqtt(d, esc_tcp) -> None:
     print(t("cli.saved", ruta=d.ruta_mqtt))
 
 
+def _sondear_http(args, d, esc_tcp) -> None:
+    """Si el TCP encontró una interfaz web, pide sin autenticación las rutas de administración del catálogo."""
+    d.ruta_http.unlink(missing_ok=True)  # un http.json anterior sería de otra ejecución
+    puertos = sondeo_http.puertos_web_de(esc_tcp)
+    if not puertos:
+        print(t("cli.http_not_detected"))
+        return
+    cat = sondeo_http.cargar_catalogo_rutas(_catalogos(args))
+    if cat is None:
+        print(t("cli.http_no_catalog"))
+        return
+    print("\n" + t("cli.scan_header", proto="HTTP"))
+    s = sondeo_http.sondear(d.ip, puertos, cat)
+    for p in s.puertos:
+        clases = [p.clase_de(r) for r in p.rutas if not (r.ruta in cat.portadas and p.clase_de(r) == "accesible")]
+        print(t("cli.http_port", puerto=p.numero, rutas=len(p.rutas), protegidas=clases.count("protegida"),
+                accesibles=clases.count("accesible"), sin_respuesta=clases.count("sin_respuesta")))
+    sondeo_http.guardar(s, d.ruta_http)
+    print(t("cli.saved", ruta=d.ruta_http))
+
+
 def _cmd_scan(args) -> int:
     try:
         d, puertos_udp = _plan(args)
@@ -189,6 +214,7 @@ def _cmd_scan(args) -> int:
     if any(p == "tcp" for p, _, _ in lista):
         print(t("cli.will_run_ssh"))
         print(t("cli.will_run_mqtt"))
+        print(t("cli.will_run_http"))
     print(t("cli.own_devices_only"))
     if any(p == "udp" for p, _, _ in lista) and not es_administrador():
         print(t("cli.udp_admin_warning"))
@@ -206,6 +232,7 @@ def _cmd_scan(args) -> int:
             if proto == "tcp":
                 fallos += _escanear_ssh(args, nmap, d, esc)
                 _sondear_mqtt(d, esc)
+                _sondear_http(args, d, esc)
         else:
             print(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1
@@ -216,7 +243,8 @@ def _cmd_report(args) -> int:
     try:
         m = cargar_matriz(_matriz(args))
         d = cargar_dispositivo(_ruta_dispositivo(args.device))
-        ctx = contexto_de(d, cargar_catalogos(_catalogos(args)), cargar_catalogo_ssh(_catalogos(args)))
+        ctx = contexto_de(d, cargar_catalogos(_catalogos(args)), cargar_catalogo_ssh(_catalogos(args)),
+                          sondeo_http.cargar_catalogo_rutas(_catalogos(args)))
         requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -355,6 +383,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--udp", help=t("opt.udp"))
     e.add_argument("--ssh", help=t("opt.ssh"))
     e.add_argument("--mqtt", help=t("opt.mqtt"))
+    e.add_argument("--http", help=t("opt.http"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")

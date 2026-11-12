@@ -118,7 +118,7 @@ class CliEscanearTest(unittest.TestCase):
         self.nmap.start()
         self.addCleanup(self.nmap.stop)
 
-    def correr(self, args, ejecutor=None, respuesta="s", sondeo=None):
+    def correr(self, args, ejecutor=None, respuesta="s", sondeo=None, sondeo_web=None):
         buf = io.StringIO()
         lanzadas: list = []
         ej = ejecutor or nmap_falso(lanzadas=lanzadas)
@@ -129,6 +129,7 @@ class CliEscanearTest(unittest.TestCase):
 
         with mock.patch.object(cli, "ejecutar_escaneo", lambda *a, **k: orig(*a, ejecutor=ej, **k)), \
              mock.patch.object(cli.sondeo_mqtt, "sondear", sondeo or sin_red), \
+             mock.patch.object(cli.sondeo_http, "sondear", sondeo_web or sin_red), \
              mock.patch("builtins.input", return_value=respuesta), redirect_stdout(buf):
             rc = cli.main(args + ["--catalogs", CATS, "--matrix", MATRIZ])
         return rc, buf.getvalue(), lanzadas
@@ -271,7 +272,7 @@ class CliEscanearTest(unittest.TestCase):
         self.assertEqual(self.c06()["estado"], "no_cumple")
 
     def test_otro_servicio_en_otro_puerto_no_se_sondea(self):
-        tcp = {"tcp": xml(puertos=[(8080, "open", "http", "nginx")]), "udp": xml("udp", "161,5683")}
+        tcp = {"tcp": xml(puertos=[(2121, "open", "ftp", "vsftpd")]), "udp": xml("udp", "161,5683")}
         rc, _, _ = self.correr(["scan", str(self.dis), "--yes"], ejecutor=nmap_falso(tcp))  # sin_red fallaría
         self.assertEqual(rc, 0)
         self.assertFalse((self.dis / "mqtt.json").exists())
@@ -291,6 +292,88 @@ class CliEscanearTest(unittest.TestCase):
         _, sin, _ = self.correr(["scan", str(self.dis), "--udp-only"], respuesta="n")
         self.assertIn("MQTT", con)
         self.assertNotIn("MQTT", sin)
+
+    def con_web(self, *puertos):
+        puertos = puertos or ((80, "open", "http", "lighttpd"),)
+        return {"tcp": xml(puertos=list(puertos)), "udp": xml("udp", "161,5683")}
+
+    def web_falso(self, llamadas, codigo_admin=401):
+        from criba.rutas import PuertoWeb, RutaSondeada, SondeoHttp
+
+        def sondear(ip, puertos, catalogo, **_):
+            llamadas.append((ip, dict(puertos), catalogo.rutas))
+            return SondeoHttp(ip, "2026-11-12T08:00:00+00:00", f"{catalogo.nombre}@{catalogo.version}", tuple(
+                PuertoWeb(n, tls, RutaSondeada("/criba-x", "respuesta", 404), tuple(
+                    RutaSondeada(r, "respuesta", codigo_admin if r == "/admin" else 200 if r == "/" else 404)
+                    for r in catalogo.rutas))
+                for n, tls in sorted(puertos.items())))
+        return sondear
+
+    def c05(self):
+        import json
+        inf = json.loads((self.dis / "informe.json").read_text(encoding="utf-8"))
+        return next(c for c in inf["controles"] if c["control"] == "CRIBA-C05")
+
+    def test_con_interfaz_web_se_sondean_las_rutas_del_catalogo(self):
+        ll: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"],
+                                    ejecutor=nmap_falso(self.con_web((80, "open", "http", "x"), (443, "open", "http", "x", "ssl"))),
+                                    sondeo_web=self.web_falso(ll))
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(ll), 1)
+        self.assertEqual(ll[0][:2], ("192.168.1.20", {80: False, 443: True}))  # solo la IP registrada y los puertos del TCP
+        self.assertIn("/admin", ll[0][2])  # la lista de rutas del proyecto
+        self.assertTrue((self.dis / "http.json").is_file())
+        self.assertFalse((self.dis / "http.json.tmp").exists())
+        self.assertIn("80/tcp: 15 rutas probadas; piden autenticación: 1; accesibles sin autenticar: 0", salida)
+        self.assertEqual(self.c05()["estado"], "cumple")
+
+    def test_ruta_de_administracion_accesible_no_cumple(self):
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_web()),
+                                    sondeo_web=self.web_falso([], codigo_admin=200))
+        self.assertEqual((rc, self.c05()["estado"]), (0, "no_cumple"))
+        self.assertIn("accesibles sin autenticar: 1", salida)
+
+    def test_sin_interfaz_web_no_se_sondea_y_se_borra_el_http_json_antiguo(self):
+        (self.dis / "http.json").write_text("viejo", encoding="utf-8")
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"])
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.dis / "http.json").exists())
+        self.assertIn("No se ha detectado interfaz web", salida)
+        self.assertEqual(self.c05()["estado"], "cumple")  # ausencia con escaneo válido
+
+    def test_sin_lista_de_rutas_no_se_sondea(self):
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            cats = Path(tmp) / "catalogos"
+            shutil.copytree(CATS, cats)
+            (cats / "http" / "rutas_admin.yaml").unlink()
+            buf = io.StringIO()
+            orig = cli.ejecutar_escaneo
+            ej = nmap_falso(self.con_web())
+
+            def sin_red(*a, **k):
+                raise AssertionError("sondeo inesperado")
+
+            with mock.patch.object(cli, "ejecutar_escaneo", lambda *a, **k: orig(*a, ejecutor=ej, **k)), \
+                 mock.patch.object(cli.sondeo_http, "sondear", sin_red), redirect_stdout(buf):
+                rc = cli.main(["scan", str(self.dis), "--yes", "--tcp-only", "--catalogs", str(cats), "--matrix", MATRIZ])
+        self.assertEqual(rc, 0)
+        self.assertIn("Falta la lista de rutas", buf.getvalue())
+        self.assertFalse((self.dis / "http.json").exists())
+
+    def test_solo_udp_no_toca_el_http_json(self):
+        (self.dis / "http.json").write_text("anterior", encoding="utf-8")
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes", "--udp-only"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.dis / "http.json").read_text(encoding="utf-8"), "anterior")
+
+    def test_el_aviso_previo_menciona_las_rutas_solo_si_hay_tcp(self):
+        _, con, _ = self.correr(["scan", str(self.dis)], respuesta="n")
+        _, sin, _ = self.correr(["scan", str(self.dis), "--udp-only"], respuesta="n")
+        self.assertIn("rutas de administración", con)
+        self.assertNotIn("rutas de administración", sin)
 
     def test_solo_udp_no_toca_ni_lanza_ssh(self):
         (self.dis / "ssh.xml").write_text("anterior", encoding="utf-8")
