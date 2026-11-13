@@ -14,6 +14,7 @@ from criba.ejecucion import NmapNoEncontrado, ejecutar_escaneo, localizar_nmap, 
 
 from test_evaluadores import xml  # XML de Nmap sintético
 from test_ssh import MODERNOS, xml_ssh
+from test_tls import xml_tls
 
 RAIZ = Path(__file__).resolve().parents[1]
 CATS = str(RAIZ / "catalogos")
@@ -23,14 +24,15 @@ MATRIZ = str(RAIZ / "matriz" / "criba_matriz_v0.3.yaml")
 def nmap_falso(contenidos=None, codigo=0, lanzadas=None):
     """Sustituye a subprocess.run: escribe el XML sintético donde la orden dice -oX."""
     contenidos = contenidos or {"tcp": xml(), "udp": xml("udp", "161,5683")}
-    contenidos = {"ssh": xml_ssh(), **contenidos}
+    contenidos = {"ssh": xml_ssh(), "tls": xml_tls(), **contenidos}
 
     def ejecutor(orden, shell=False, timeout=None):
         assert shell is False
         if lanzadas is not None:
             lanzadas.append(orden)
         salida = orden[orden.index("-oX") + 1]
-        proto = "udp" if "-sU" in orden else "ssh" if "--script" in orden else "tcp"
+        guion = orden[orden.index("--script") + 1] if "--script" in orden else ""
+        proto = "udp" if "-sU" in orden else "tls" if "ssl" in guion else "ssh" if guion else "tcp"
         if codigo == 0:
             Path(salida).write_text(contenidos[proto], encoding="utf-8")
         return subprocess.CompletedProcess(orden, codigo)
@@ -374,6 +376,64 @@ class CliEscanearTest(unittest.TestCase):
         _, sin, _ = self.correr(["scan", str(self.dis), "--udp-only"], respuesta="n")
         self.assertIn("rutas de administración", con)
         self.assertNotIn("rutas de administración", sin)
+
+    def c04(self):
+        import json
+        inf = json.loads((self.dis / "informe.json").read_text(encoding="utf-8"))
+        return next(c for c in inf["controles"] if c["control"] == "CRIBA-C04")
+
+    def test_con_web_tls_se_lanza_el_escaneo_tls_y_c04_se_evalua(self):
+        lanz: list = []
+        web = self.con_web((443, "open", "http", "nginx", "ssl"), (8443, "open", "https-alt", "x"), (80, "open", "http", "nginx"))
+        web["tls"] = xml_tls(puertos=[(443, {"TLSv1.2": ("TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",)}),
+                                      (8443, {"TLSv1.0": ("TLS_RSA_WITH_AES_128_CBC_SHA",)})])
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(web, lanzadas=lanz),
+                                    sondeo_web=self.web_falso([]))
+        self.assertEqual(rc, 0)
+        tls = [o for o in lanz if "ssl-enum-ciphers" in o]
+        self.assertEqual(len(tls), 1)
+        self.assertEqual(tls[0][tls[0].index("-p") + 1], "443,8443")  # solo los puertos web con TLS
+        self.assertEqual(tls[0][-1], "192.168.1.20")
+        self.assertTrue((self.dis / "tls.xml").is_file())
+        self.assertFalse((self.dis / "tls.xml.tmp").exists())
+        c = self.c04()
+        self.assertEqual(c["estado"], "no_cumple")
+        self.assertEqual(c["evidencia"]["8443/tcp"]["versiones_obsoletas"], ["TLSv1.0"])
+
+    def test_sin_web_tls_no_se_lanza_y_se_borra_el_tls_xml_antiguo(self):
+        (self.dis / "tls.xml").write_text("viejo", encoding="utf-8")
+        lanz: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_web(), lanzadas=lanz),
+                                    sondeo_web=self.web_falso([]))
+        self.assertEqual(rc, 0)
+        self.assertFalse(any("ssl-enum-ciphers" in o for o in lanz))
+        self.assertFalse((self.dis / "tls.xml").exists())
+        self.assertIn("No se ha detectado interfaz web con TLS", salida)
+        self.assertEqual(self.c04()["estado"], "no_cumple")  # el puerto 80 responde en claro
+
+    def test_fallo_del_escaneo_tls_no_genera_informe(self):
+        def ejecutor(orden, shell=False, timeout=None):
+            if "ssl-enum-ciphers" in orden:
+                return subprocess.CompletedProcess(orden, 1)
+            return nmap_falso(self.con_web((443, "open", "http", "nginx", "ssl")))(orden, shell, timeout)
+
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=ejecutor, sondeo_web=self.web_falso([]))
+        self.assertEqual(rc, 1)
+        self.assertIn("TLS", salida)
+        self.assertFalse((self.dis / "tls.xml").exists())
+        self.assertFalse((self.dis / "informe.json").exists())
+
+    def test_solo_udp_no_toca_el_tls_xml(self):
+        (self.dis / "tls.xml").write_text("anterior", encoding="utf-8")
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes", "--udp-only"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.dis / "tls.xml").read_text(encoding="utf-8"), "anterior")
+
+    def test_commands_incluye_la_orden_tls(self):
+        _, salida, _ = self.correr(["commands", str(self.dis)])
+        self.assertIn("--script ssl-enum-ciphers", salida)
+        self.assertIn("-p 443 ", salida)  # sin tcp.xml: puerto por defecto
+        self.assertNotIn(".tmp", salida)
 
     def test_solo_udp_no_toca_ni_lanza_ssh(self):
         (self.dis / "ssh.xml").write_text("anterior", encoding="utf-8")

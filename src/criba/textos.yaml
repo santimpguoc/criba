@@ -167,6 +167,18 @@ cli.commands_http:
 opt.http:
   es: "http.json del sondeo de rutas de administración"
   en: "http.json of the administration path probe"
+cli.will_run_tls:
+  es: "Si detecta una interfaz web con TLS, también se listarán las versiones y cifrados que acepta (script de Nmap ssl-enum-ciphers)."
+  en: "If it detects a web interface with TLS, the versions and ciphers it accepts will also be listed (Nmap script ssl-enum-ciphers)."
+cli.tls_not_detected:
+  es: "No se ha detectado interfaz web con TLS en el escaneo TCP: no se lanza el escaneo TLS."
+  en: "No web interface with TLS detected in the TCP scan: the TLS scan is not run."
+cli.commands_tls:
+  es: "# Escaneo TLS (solo si el TCP detecta interfaz web con TLS; puertos tomados de tcp.xml o 443 por defecto)"
+  en: "# TLS scan (only if the TCP scan detects a web interface with TLS; ports taken from tcp.xml, or 443 by default)"
+opt.tls:
+  es: "XML de Nmap del escaneo TLS (ssl-enum-ciphers)"
+  en: "Nmap XML of the TLS scan (ssl-enum-ciphers)"
 opt.mqtt:
   es: "mqtt.json del sondeo MQTT"
   en: "mqtt.json of the MQTT probe"

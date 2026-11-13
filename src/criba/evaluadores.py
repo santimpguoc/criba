@@ -1,8 +1,8 @@
 """Evaluadores por control: reducen las observaciones (escaneos, catálogos) a `Senales` para el motor.
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
-Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C05 (sondeo de rutas
-de administración), C06 (sondeo MQTT) y C11 (escaneo SSH y catálogo de algoritmos).
+Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C04 (escaneo TLS, catálogo y acceso en
+claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C06 (sondeo MQTT) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -22,6 +22,7 @@ from .motor import Resultado, Senales, evaluar
 from .mqtt import SondeoMqtt, puertos_mqtt_de
 from .rutas import CatalogoRutas, SondeoHttp, puertos_web_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
+from .tls import CatalogoTls, EscaneoTls
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,8 @@ class Contexto:
     mqtt: SondeoMqtt | None = None
     http: SondeoHttp | None = None
     rutas_admin: CatalogoRutas | None = None
+    tls: EscaneoTls | None = None
+    catalogo_tls: CatalogoTls | None = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +160,69 @@ def _c02(ctx: Contexto):
     elif problema:
         ev["lista_declarada"] = f"no utilizable: {problema} mal formado"
     return senales, ev
+
+
+def _c04(ctx: Contexto):
+    """Cifrado y versiones de TLS en la interfaz web. Sin interfaz web y con el escaneo TCP válido, la regla 0 da cumple.
+    No cumple si un puerto web con TLS acepta una versión obsoleta o un cifrado débil del catálogo, o si un puerto web
+    sin TLS responde en claro (cualquier respuesta HTTP que no sea una redirección a HTTPS del propio dispositivo).
+    Cumple solo si hay algún puerto con TLS, todos aceptan únicamente versiones vigentes y no hay acceso en claro."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    puertos = puertos_web_de(ctx.tcp)
+    if ctx.tcp is not None and not puertos:
+        pre["PRE-TLS-NEGOCIADO"] = pre["PRE-TLS-ENUMERACION-COMPLETA"] = False  # no aplican (regla 0)
+        return Senales(precondiciones=pre, servicio_presente=False), {"puertos_web": []}
+    cat, esc = ctx.catalogo_tls, ctx.tls
+    con_tls = sorted(n for n, tls in puertos.items() if tls)
+    en_claro = sorted(n for n, tls in puertos.items() if not tls)
+    ev: dict[str, Any] = {"puertos_web_con_tls": con_tls, "puertos_web_sin_tls": en_claro}
+    escaneo_ok = esc is not None and esc.host_arriba and esc.terminado
+    completa = cat is not None and (escaneo_ok or not con_tls)
+    negociado = False
+    incumplimiento = False
+    positiva = bool(con_tls)
+    for n in con_tls:
+        pt = esc.puerto(n) if esc is not None else None
+        if pt is None or not pt.negociado:
+            ev[f"{n}/tcp"] = "sin negociación TLS en el escaneo"
+            completa = positiva = False
+            continue
+        negociado = True
+        aceptadas = sorted(v for v, cifrados in pt.versiones.items() if cifrados)
+        obsoletas = [v for v in aceptadas if cat is not None and v in cat.versiones_obsoletas]
+        debiles = sorted({c for v in aceptadas for c in pt.versiones[v] if cat is not None and cat.cifrado_debil(c)})
+        if obsoletas or debiles:
+            incumplimiento = True
+        if cat is None or not all(v in cat.versiones_vigentes for v in aceptadas):
+            positiva = False  # versión obsoleta o que el catálogo no conoce
+        ev[f"{n}/tcp"] = {
+            "versiones_tls_aceptadas": aceptadas,
+            "conjuntos_de_cifrado": {v: list(pt.versiones[v]) for v in aceptadas},
+            "versiones_obsoletas": obsoletas,
+            "cifrados_debiles": debiles,
+        }
+    for n in en_claro:
+        pw = ctx.http.puerto(n) if ctx.http is not None else None
+        respuestas = [r for r in ((pw.control,) + pw.rutas if pw is not None else ()) if r.resultado == "respuesta"]
+        if not respuestas:
+            ev[f"{n}/tcp"] = {"acceso_en_claro": "sin determinar (sin respuestas del sondeo de rutas)"}
+            completa = False
+            continue
+        claro = any(r.redireccion != "https" for r in respuestas)
+        incumplimiento = incumplimiento or claro
+        ev[f"{n}/tcp"] = {"acceso_en_claro": claro}
+    pre["PRE-TLS-NEGOCIADO"] = negociado
+    pre["PRE-TLS-ENUMERACION-COMPLETA"] = completa
+    if esc is not None:
+        ev["herramienta_y_version"] = f"nmap {esc.version_nmap} (ssl-enum-ciphers)"
+        ev["fecha"] = esc.fecha
+    ev["catalogo_tls"] = f"{cat.nombre}@{cat.version} ({cat.estado})" if cat else "no disponible"
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=incumplimiento,
+        evidencia_positiva=completa and negociado and positiva and not incumplimiento,
+    ), ev
 
 
 def _c05(ctx: Contexto):
@@ -311,6 +377,7 @@ def _c11(ctx: Contexto):
 EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C01": _c01,
     "CRIBA-C02": _c02,
+    "CRIBA-C04": _c04,
     "CRIBA-C05": _c05,
     "CRIBA-C06": _c06,
     "CRIBA-C10": _c10,

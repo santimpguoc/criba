@@ -1,0 +1,28 @@
+# Versiones de TLS y conjuntos de cifrado que CRIBA considera obsoletos o débiles (control CRIBA-C04).
+# Los nombres son los que informa el script ssl-enum-ciphers de Nmap. Los cifrados admiten comodines (*), en mayúsculas.
+#
+# DECISIONES PENDIENTES (se declaran como limitaciones en la memoria):
+#   - Las referencias de 'fuente' se han escrito de memoria y hay que contrastarlas con los textos antes de citarlas.
+#   - No se usa la nota (A-F) que da Nmap a cada cifrado: se registra el nombre y se compara con esta lista.
+#   - Quedan fuera, a decidir: cifrados CBC con SHA-1 en TLS 1.2, intercambio RSA sin secreto perfecto hacia delante
+#     y tamaños de clave o de grupo Diffie-Hellman. Con la lista actual un servidor que solo ofrezca eso cumple.
+#   - SSLv2 no lo enumera ssl-enum-ciphers (haría falta el script sslv2): no se comprueba.
+nombre: tls_obsoleto
+version: "0.1-borrador"
+fecha: "2026-11-13"
+estado: borrador
+fuente: "A contrastar: RFC 8996 (retirada de TLS 1.0 y 1.1), RFC 7568 (retirada de SSLv3), RFC 7465 (prohibición de RC4). El resto de cifrados es propuesta propia."
+versiones_vigentes: ["TLSv1.2", "TLSv1.3"]
+versiones_obsoletas: ["SSLv3", "TLSv1.0", "TLSv1.1"]
+cifrados_debiles:
+  - "*_NULL_*"
+  - "*_EXPORT_*"
+  - "*_EXPORT1024_*"
+  - "*_ANON_*"
+  - "*_RC4_*"
+  - "*_RC2_*"
+  - "*_DES_*"
+  - "*_DES40_*"
+  - "*_3DES_*"
+  - "*_IDEA_*"
+  - "*_MD5"

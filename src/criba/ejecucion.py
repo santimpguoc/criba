@@ -18,6 +18,7 @@ from typing import Callable
 
 from .escaneo import Escaneo, comando_tcp, comando_udp, leer_fichero_nmap
 from .ssh import EscaneoSsh, comando_ssh, leer_fichero_ssh
+from .tls import comando_tls, leer_fichero_tls
 from .i18n import t
 
 RUTAS_NMAP_WINDOWS = (
@@ -86,7 +87,7 @@ def ejecutar_escaneo(
     if not tmp.is_file():
         return False, t("run.no_xml"), None
     try:
-        esc = (leer_fichero_ssh if protocolo == "ssh" else leer_fichero_nmap)(str(tmp))
+        esc = {"ssh": leer_fichero_ssh, "tls": leer_fichero_tls}.get(protocolo, leer_fichero_nmap)(str(tmp))
     except ValueError as e:
         tmp.unlink(missing_ok=True)
         return False, t("run.invalid_xml", msg=e), None
@@ -102,6 +103,13 @@ def orden_ssh(nmap: str, ip: str, destino_ssh: Path, puertos: frozenset[int]) ->
     o = comando_ssh(ip, puertos, str(destino_ssh) + ".tmp")
     o[0] = nmap
     return ("ssh", o, destino_ssh)
+
+
+def orden_tls(nmap: str, ip: str, destino_tls: Path, puertos: frozenset[int]) -> tuple[str, list[str], Path]:
+    """Escaneo TLS (versiones y cifrados) contra los puertos web con TLS. Mismo formato que `ordenes`."""
+    o = comando_tls(ip, puertos, str(destino_tls) + ".tmp")
+    o[0] = nmap
+    return ("tls", o, destino_tls)
 
 
 def puertos_ssh_de(esc: Escaneo | None) -> frozenset[int]:

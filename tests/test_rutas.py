@@ -144,7 +144,10 @@ class PedirTest(unittest.TestCase):
         s.bind(("127.0.0.1", 0))
         libre = s.getsockname()[1]
         s.close()
-        self.assertEqual(pedir("127.0.0.1", libre, False, "/", {}, tiempo=1.0).resultado, "error_conexion")
+        # En Linux el rechazo es inmediato (error_conexion); en Windows tarda y puede vencer antes el tiempo de espera.
+        r = pedir("127.0.0.1", libre, False, "/", {}, tiempo=1.0)
+        self.assertIn(r.resultado, ("error_conexion", "sin_respuesta"))
+        self.assertEqual((r.clase, r.codigo), ("sin_respuesta", None))
         self.assertEqual(pedir("127.0.0.1", self.s.puerto, True, "/", {}, tiempo=2.0).resultado, "error_tls")
 
     def test_respuesta_que_no_es_http(self):

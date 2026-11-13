@@ -20,7 +20,7 @@ Versión en desarrollo (fase 3 del TFM).
 | Lectura de escaneos Nmap (XML) y catálogos | Hecho, probado con XML simulados; falta contrastar con un escaneo real |
 | Evaluadores por red: C01, C10, C12 | Hechos (borrador) |
 | Evaluadores documentales y manuales: C14 a C17, C19 a C22 | Hechos (a partir de `aportaciones.yaml`) |
-| Evaluadores por red restantes: C03, C04, C07 a C09, C13, C18 | Pendientes |
+| Evaluadores por red restantes: C03, C07 a C09, C13, C18 | Pendientes |
 | Carpeta por dispositivo (`dispositivos/<id>/`) e informe JSON y HTML | Hechos |
 | Órdenes sencillas en inglés (`help`, `scan`, `analyze`) que ejecutan Nmap | Hechas; probadas con Nmap simulado, falta una prueba real |
 | Entorno de referencia (casos conforme, no conforme e inconcluso) | Pendiente |
