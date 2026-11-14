@@ -14,6 +14,7 @@ from criba.ejecucion import NmapNoEncontrado, ejecutar_escaneo, localizar_nmap, 
 
 from test_evaluadores import xml  # XML de Nmap sintético
 from test_ssh import MODERNOS, xml_ssh
+from test_banners import xml_banners
 from test_tls import xml_tls
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -32,7 +33,11 @@ def nmap_falso(contenidos=None, codigo=0, lanzadas=None):
             lanzadas.append(orden)
         salida = orden[orden.index("-oX") + 1]
         guion = orden[orden.index("--script") + 1] if "--script" in orden else ""
-        proto = "udp" if "-sU" in orden else "tls" if "ssl" in guion else "ssh" if guion else "tcp"
+        proto = "udp" if "-sU" in orden else "tls" if "ssl" in guion else "banners" if "banner" in guion \
+            else "ssh" if guion else "tcp"
+        if proto == "banners" and "banners" not in contenidos:  # por defecto, banners sin nada sensible de esos puertos
+            pedidos = orden[orden.index("-p") + 1]
+            contenidos["banners"] = xml_banners({int(n): {"banner": "hola"} for n in pedidos.split(",")})
         if codigo == 0:
             Path(salida).write_text(contenidos[proto], encoding="utf-8")
         return subprocess.CompletedProcess(orden, codigo)
@@ -187,8 +192,8 @@ class CliEscanearTest(unittest.TestCase):
         lanz: list = []
         rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(self.con_ssh(), lanzadas=lanz))
         self.assertEqual(rc, 0)
-        self.assertEqual(len(lanz), 3)
-        ssh = next(o for o in lanz if "--script" in o)
+        self.assertEqual(len(lanz), 4)  # TCP, SSH, banners y UDP
+        ssh = next(o for o in lanz if "ssh2-enum-algos,sshv1" in o)
         self.assertEqual(ssh[ssh.index("-p") + 1], "22")
         self.assertEqual(ssh[-1], "192.168.1.20")
         self.assertIn("ssh2-enum-algos,sshv1", ssh)
@@ -213,7 +218,8 @@ class CliEscanearTest(unittest.TestCase):
         lanz: list = []
         rc, _, _ = self.correr(["scan", str(self.dis), "--yes"],
                                ejecutor=nmap_falso(self.con_ssh(tcp=tcp), lanzadas=lanz))
-        self.assertEqual((rc, len(lanz)), (0, 2))
+        self.assertEqual(rc, 0)
+        self.assertFalse(any("ssh2-enum-algos,sshv1" in o for o in lanz))
         self.assertFalse((self.dis / "ssh.xml").exists())
 
     def con_mqtt(self, servicio="mqtt", tunel=None, metodo=None):
@@ -434,6 +440,59 @@ class CliEscanearTest(unittest.TestCase):
         self.assertIn("--script ssl-enum-ciphers", salida)
         self.assertIn("-p 443 ", salida)  # sin tcp.xml: puerto por defecto
         self.assertNotIn(".tmp", salida)
+
+    def c09(self):
+        import json
+        inf = json.loads((self.dis / "informe.json").read_text(encoding="utf-8"))
+        return next(c for c in inf["controles"] if c["control"] == "CRIBA-C09")
+
+    def test_se_capturan_los_banners_de_los_puertos_abiertos(self):
+        lanz: list = []
+        tcp = xml(puertos=[(22, "open", "ssh", "OpenSSH"), (21, "open", "ftp", "vsftpd"), (23, "closed", "telnet", None)])
+        cont = self.con_ssh(tcp=tcp, banners=xml_banners({21: {"banner": "220 hola"}, 22: {"banner": "SSH-2.0 password=x"}}))
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(cont, lanzadas=lanz))
+        self.assertEqual(rc, 0)
+        ban = [o for o in lanz if "banner,http-headers" in o]
+        self.assertEqual(len(ban), 1)
+        self.assertEqual(ban[0][ban[0].index("-p") + 1], "21-22")  # solo los abiertos
+        self.assertEqual(ban[0][-1], "192.168.1.20")
+        self.assertTrue((self.dis / "banners.xml").is_file())
+        c = self.c09()
+        self.assertEqual(c["estado"], "no_cumple")
+        self.assertEqual(c["evidencia"]["patrones_encontrados"], [{"puerto": "22/tcp", "origen": "banner", "patron": "credencial"}])
+        self.assertNotIn("password=x", (self.dis / "informe.json").read_text(encoding="utf-8"))
+        self.assertNotIn("password=x", (self.dis / "informe.html").read_text(encoding="utf-8"))
+
+    def test_sin_puertos_abiertos_no_se_capturan_banners_y_se_borra_el_fichero_antiguo(self):
+        (self.dis / "banners.xml").write_text("viejo", encoding="utf-8")
+        lanz: list = []
+        rc, _, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=nmap_falso(lanzadas=lanz))
+        self.assertEqual(rc, 0)
+        self.assertFalse(any("banner,http-headers" in o for o in lanz))
+        self.assertFalse((self.dis / "banners.xml").exists())
+        self.assertEqual(self.c09()["estado"], "sin_evidencia_suficiente")
+
+    def test_fallo_de_la_captura_de_banners_no_genera_informe(self):
+        def ejecutor(orden, shell=False, timeout=None):
+            if "banner,http-headers" in orden:
+                return subprocess.CompletedProcess(orden, 1)
+            return nmap_falso(self.con_ssh())(orden, shell, timeout)
+
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], ejecutor=ejecutor)
+        self.assertEqual(rc, 1)
+        self.assertIn("banners", salida)
+        self.assertFalse((self.dis / "banners.xml").exists())
+        self.assertFalse((self.dis / "informe.json").exists())
+
+    def test_solo_udp_no_toca_el_banners_xml(self):
+        (self.dis / "banners.xml").write_text("anterior", encoding="utf-8")
+        rc, _, _ = self.correr(["scan", str(self.dis), "--yes", "--udp-only"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.dis / "banners.xml").read_text(encoding="utf-8"), "anterior")
+
+    def test_commands_incluye_la_orden_de_banners(self):
+        _, salida, _ = self.correr(["commands", str(self.dis)])
+        self.assertIn("--script banner,http-headers", salida)
 
     def test_solo_udp_no_toca_ni_lanza_ssh(self):
         (self.dis / "ssh.xml").write_text("anterior", encoding="utf-8")

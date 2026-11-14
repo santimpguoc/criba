@@ -1,0 +1,32 @@
+# Patrones de información sensible que CRIBA busca en banners y respuestas iniciales sin autenticar (control CRIBA-C09).
+# Cada patrón es una expresión regular de Python; se aplica sin distinguir mayúsculas.
+#
+# DECISIONES PENDIENTES (se declaran como limitaciones en la memoria):
+#   - La lista es una propuesta mínima sin fuente citable, a partir de los ejemplos del control en la matriz
+#     (credenciales, claves, tokens, rutas internas, configuración).
+#   - La versión del software en el banner (p. ej. "nginx/1.24.0") NO se trata como información sensible aquí.
+#   - Los patrones son deliberadamente estrechos: pocos falsos positivos a costa de no detectar formatos no previstos.
+nombre: patrones_sensibles
+version: "0.1-borrador"
+fecha: "2026-11-14"
+estado: borrador
+fuente: "Pendiente de decidir. Propuesta propia a partir de los ejemplos del control C09 de la matriz v0.3."
+patrones:
+  - id: clave_privada
+    descripcion: Bloque de clave privada
+    regex: '-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----'
+  - id: credencial
+    descripcion: Contraseña en una pareja clave=valor
+    regex: '\b(password|passwd|pwd|contrase[nñ]a)\s{0,5}[=:]\s{0,5}[^\s;,&]{1,200}'
+  - id: token
+    descripcion: Clave de API, token o secreto en una pareja clave=valor
+    regex: '\b(api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?key)\s{0,5}[=:]\s{0,5}[^\s;,&]{1,200}'
+  - id: token_bearer
+    descripcion: Token de portador
+    regex: '\bbearer\s{1,5}[a-z0-9._~+/-]{16,500}'
+  - id: ruta_interna
+    descripcion: Ruta interna del sistema de ficheros
+    regex: '(/home/|/root/|/etc/|/var/www/|/usr/local/|[a-z]:\\(users|windows)\\)'
+  - id: configuracion_red
+    descripcion: Parámetro de configuración de red en una pareja clave=valor
+    regex: '\b(ssid|psk|wpa[_-]?key|snmp[_-]?community)\s{0,5}[=:]\s{0,5}[^\s;,&]{1,200}'

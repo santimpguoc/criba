@@ -2,7 +2,7 @@
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
 Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C04 (escaneo TLS, catálogo y acceso en
-claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C06 (sondeo MQTT) y C11 (escaneo SSH y catálogo de algoritmos).
+claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C06 (sondeo MQTT), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -19,6 +19,7 @@ from .documental import DOCUMENTALES, declaracion_servicios, senales_c15, senale
 from .escaneo import Escaneo, Puerto, precondiciones_tcp, precondiciones_udp
 from .matriz import Matriz
 from .motor import Resultado, Senales, evaluar
+from .banners import CatalogoPatrones, EscaneoBanners
 from .mqtt import SondeoMqtt, puertos_mqtt_de
 from .rutas import CatalogoRutas, SondeoHttp, puertos_web_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
@@ -40,6 +41,8 @@ class Contexto:
     rutas_admin: CatalogoRutas | None = None
     tls: EscaneoTls | None = None
     catalogo_tls: CatalogoTls | None = None
+    banners: EscaneoBanners | None = None
+    patrones: CatalogoPatrones | None = None
 
 
 @dataclass(frozen=True)
@@ -323,6 +326,46 @@ def _c06(ctx: Contexto):
     ), ev
 
 
+def _c09(ctx: Contexto):
+    """Información sensible en banners y respuestas iniciales. Nunca demuestra cumplimiento: no encontrar patrones no
+    prueba que no se exponga información. No cumple si el banner o las cabeceras de algún servicio abierto contienen
+    un patrón del catálogo. En la evidencia va el identificador del patrón, nunca el texto encontrado."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    abiertos = sorted(p.numero for p in ctx.tcp.abiertos if p.protocolo == "tcp") if ctx.tcp is not None else []
+    cat, esc = ctx.patrones, ctx.banners
+    pre["PRE-CATALOGO-PATRONES"] = cat is not None
+    if ctx.tcp is not None and not abiertos:
+        pre["PRE-BANNERS-CAPTURADOS"] = False  # no aplica; la regla 0 ignora las precondiciones propias
+        return Senales(precondiciones=pre, servicio_presente=False), {"servicios_examinados": {}}
+    pre["PRE-BANNERS-CAPTURADOS"] = (
+        esc is not None and esc.host_arriba and esc.terminado and bool(abiertos) and set(abiertos) <= esc.pedidos
+    )
+    examinados: dict[str, list[str]] = {}
+    encontrados: list[dict[str, str]] = []
+    for n in abiertos:
+        pb = esc.puerto(n) if esc is not None else None
+        textos = dict(pb.textos) if pb is not None else {}
+        examinados[f"{n}/tcp"] = sorted(textos)
+        for origen in sorted(textos):
+            for pid in (cat.encontrados(textos[origen]) if cat is not None else []):
+                encontrados.append({"puerto": f"{n}/tcp", "origen": origen, "patron": pid})
+    ev: dict[str, Any] = {
+        "servicios_examinados": examinados,
+        "patrones_encontrados": encontrados,
+        "version_catalogo_patrones": f"{cat.nombre}@{cat.version} ({cat.estado})" if cat else "no disponible",
+        "nota": "se anota qué patrón aparece y dónde, no el texto encontrado",
+    }
+    if esc is not None:
+        ev["herramienta_y_version"] = f"nmap {esc.version_nmap} (banner, http-headers)"
+        ev["fecha"] = esc.fecha
+        ev["condiciones_red"] = "conexión sin autenticar desde la red local; una petición de cabeceras por servicio web"
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=bool(encontrados),
+    ), ev
+
+
 def _c11(ctx: Contexto):
     """Configuración criptográfica de SSH. Sin SSH abierto y con el escaneo TCP válido, la regla 0 da cumple.
     Con SSH: hace falta el escaneo SSH completo de todos sus puertos; no cumple si admite SSH 1 o ofrece algún
@@ -380,6 +423,7 @@ EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C04": _c04,
     "CRIBA-C05": _c05,
     "CRIBA-C06": _c06,
+    "CRIBA-C09": _c09,
     "CRIBA-C10": _c10,
     "CRIBA-C11": _c11,
     "CRIBA-C12": _c12,

@@ -179,6 +179,15 @@ cli.commands_tls:
 opt.tls:
   es: "XML de Nmap del escaneo TLS (ssl-enum-ciphers)"
   en: "Nmap XML of the TLS scan (ssl-enum-ciphers)"
+cli.will_run_banners:
+  es: "En los puertos abiertos se capturará lo que cada servicio envía al conectar y las cabeceras web (scripts de Nmap banner y http-headers)."
+  en: "On open ports, what each service sends on connection and the web headers will be captured (Nmap scripts banner and http-headers)."
+cli.commands_banners:
+  es: "# Captura de banners (puertos TCP abiertos tomados de tcp.xml, o 22 y 80 por defecto)"
+  en: "# Banner capture (open TCP ports taken from tcp.xml, or 22 and 80 by default)"
+opt.banners:
+  es: "XML de Nmap de la captura de banners (banner, http-headers)"
+  en: "Nmap XML of the banner capture (banner, http-headers)"
 opt.mqtt:
   es: "mqtt.json del sondeo MQTT"
   en: "mqtt.json of the MQTT probe"

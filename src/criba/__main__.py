@@ -18,9 +18,10 @@ from .dispositivo import (
     crear_dispositivo, eliminar_dispositivo, listar_dispositivos,
 )
 from .ejecucion import (
-    NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, orden_ssh, orden_tls, ordenes, puertos_ssh_de,
+    NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, orden_banners, orden_ssh, orden_tls, ordenes, puertos_ssh_de,
 )
 from .escaneo import leer_fichero_nmap
+from .banners import cargar_catalogo_patrones, leer_fichero_banners
 from . import mqtt as sondeo_mqtt
 from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
@@ -97,6 +98,8 @@ def _cmd_evaluate(args) -> int:
             rutas_admin=sondeo_http.cargar_catalogo_rutas(_catalogos(args)),
             tls=leer_fichero_tls(args.tls) if args.tls else None,
             catalogo_tls=cargar_catalogo_tls(_catalogos(args)),
+            banners=leer_fichero_banners(args.banners) if args.banners else None,
+            patrones=cargar_catalogo_patrones(_catalogos(args)),
         )
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -142,6 +145,9 @@ def _cmd_commands(args) -> int:
     web_tls = _puertos_web_tls(esc_tcp)
     print(t("cli.commands_tls"))
     lista.append(orden_tls(args.nmap or "nmap", d.ip, d.ruta_tls, web_tls or frozenset({443})))
+    abiertos = _puertos_abiertos(esc_tcp)
+    print(t("cli.commands_banners"))
+    lista.append(orden_banners(args.nmap or "nmap", d.ip, d.ruta_banners, abiertos or frozenset({22, 80})))
     for _, o, _ in lista:
         o = [x[:-4] if x.endswith(".tmp") else x for x in o]
         print(" ".join(f'"{x}"' if " " in x else x for x in o))
@@ -189,6 +195,28 @@ def _escanear_tls(args, nmap: str, d, esc_tcp) -> int:
             print(t("cli.host_down", proto="TLS"))
         return 0
     print(t("cli.scan_error", proto="TLS", msg=msg))
+    return 1
+
+
+def _puertos_abiertos(esc_tcp) -> frozenset[int]:
+    return frozenset(p.numero for p in esc_tcp.abiertos if p.protocolo == "tcp") if esc_tcp is not None else frozenset()
+
+
+def _escanear_banners(args, nmap: str, d, esc_tcp) -> int:
+    """Captura los banners y cabeceras de los puertos TCP abiertos. Devuelve el número de fallos (0 o 1)."""
+    d.ruta_banners.unlink(missing_ok=True)  # un banners.xml anterior sería de otra ejecución
+    puertos = _puertos_abiertos(esc_tcp)
+    if not puertos:
+        return 0
+    print("\n" + t("cli.scan_header", proto="banners"))
+    _, orden, destino = orden_banners(nmap, d.ip, d.ruta_banners, puertos)
+    ok, msg, esc = ejecutar_escaneo(orden, destino, "banners", tiempo_maximo=args.timeout)
+    if ok:
+        print(t("cli.saved", ruta=destino))
+        if esc is not None and not esc.host_arriba:
+            print(t("cli.host_down", proto="banners"))
+        return 0
+    print(t("cli.scan_error", proto="banners", msg=msg))
     return 1
 
 
@@ -244,6 +272,7 @@ def _cmd_scan(args) -> int:
     if any(p == "tcp" for p, _, _ in lista):
         print(t("cli.will_run_ssh"))
         print(t("cli.will_run_tls"))
+        print(t("cli.will_run_banners"))
         print(t("cli.will_run_mqtt"))
         print(t("cli.will_run_http"))
     print(t("cli.own_devices_only"))
@@ -263,6 +292,7 @@ def _cmd_scan(args) -> int:
             if proto == "tcp":
                 fallos += _escanear_ssh(args, nmap, d, esc)
                 fallos += _escanear_tls(args, nmap, d, esc)
+                fallos += _escanear_banners(args, nmap, d, esc)
                 _sondear_mqtt(d, esc)
                 _sondear_http(args, d, esc)
         else:
@@ -276,7 +306,8 @@ def _cmd_report(args) -> int:
         m = cargar_matriz(_matriz(args))
         d = cargar_dispositivo(_ruta_dispositivo(args.device))
         ctx = contexto_de(d, cargar_catalogos(_catalogos(args)), cargar_catalogo_ssh(_catalogos(args)),
-                          sondeo_http.cargar_catalogo_rutas(_catalogos(args)), cargar_catalogo_tls(_catalogos(args)))
+                          sondeo_http.cargar_catalogo_rutas(_catalogos(args)), cargar_catalogo_tls(_catalogos(args)),
+                          cargar_catalogo_patrones(_catalogos(args)))
         requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -417,6 +448,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--mqtt", help=t("opt.mqtt"))
     e.add_argument("--http", help=t("opt.http"))
     e.add_argument("--tls", help=t("opt.tls"))
+    e.add_argument("--banners", help=t("opt.banners"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")
