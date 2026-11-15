@@ -6,7 +6,7 @@ comunicar vulnerabilidades. CRIBA lo busca en `https://<dominio>/.well-known/sec
 
 - Solo se conecta al dominio del fabricante que el operador ha registrado en el dispositivo. No envía nada del
   dispositivo: solo pide un fichero público.
-- Solo peticiones GET por HTTPS con verificación de certificado; no sigue redirecciones fuera del propio dominio.
+- Solo peticiones GET por HTTPS con verificación de certificado. Sigue redirecciones (hasta 3) solo si se quedan en el mismo dominio o un subdominio y en HTTPS (p. ej. el dominio raíz que redirige a www); nunca a otro dominio ni a HTTP.
 - Del fichero solo se leen los nombres de campo del RFC 9116 (Contact, Expires, Encryption, Policy...), no su valor
   completo salvo el del contacto, con límites de tamaño.
 
@@ -25,10 +25,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 FORMATO = "criba-security-txt/1"
 RUTAS = ("/.well-known/security.txt", "/security.txt")  # orden del RFC 9116
 TIEMPO = 10.0
+MAX_REDIR = 3  # redirecciones seguidas (p. ej. dominio raíz -> www), solo dentro del mismo dominio y por HTTPS
 MAX_CUERPO = 256 * 1024
 MAX_VALOR = 500
 RE_DOMINIO = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$")
@@ -69,31 +71,66 @@ def _conexion(dominio: str, tiempo: float):
     return http.client.HTTPSConnection(dominio, timeout=tiempo, context=ctx)
 
 
-def _pedir(dominio: str, ruta: str, tiempo: float, conexion: Callable[..., Any]) -> tuple[str, int | None, str]:
-    """Devuelve (resultado, codigo, cuerpo). resultado en RESULTADOS salvo 'dominio_invalido'."""
+def _en_ambito(host: str, base: str) -> bool:
+    """El host de una redirección pertenece al dominio del fabricante (él mismo o un subdominio)."""
+    host = host.lower()
+    return host == base or host.endswith("." + base)
+
+
+def _destino_redireccion(location: str, host_actual: str, base: str) -> tuple[str, str] | None:
+    """(host, ruta) a seguir tras una redirección, o None si no se sigue (otro dominio, no HTTPS, mal formada)."""
+    if not location:
+        return None
     try:
-        con = conexion(dominio, tiempo)
-    except ssl.SSLError:
-        return "error_tls", None, ""
-    except (OSError, ValueError):
-        return "error_conexion", None, ""
-    try:
+        u = urlsplit(location.strip())
+    except ValueError:
+        return None
+    if not u.scheme and not u.netloc:  # redirección relativa: mismo host
+        return (host_actual, location if location.startswith("/") else "/" + location)
+    if u.scheme.lower() != "https":  # no se sigue a HTTP
+        return None
+    host = (u.hostname or "").lower()
+    if not host or not _en_ambito(host, base):
+        return None
+    return (host, (u.path or "/") + (("?" + u.query) if u.query else ""))
+
+
+def _pedir(dominio: str, ruta: str, tiempo: float, conexion: Callable[..., Any]) -> tuple[str, int | None, str, str]:
+    """Pide la ruta siguiendo redirecciones dentro del dominio. Devuelve (resultado, codigo, cuerpo, url_final)."""
+    host, camino = dominio, ruta
+    for _ in range(MAX_REDIR + 1):
         try:
-            con.request("GET", ruta, headers={"User-Agent": "CRIBA (auditoria propia)", "Connection": "close"})
-            resp = con.getresponse()
-            codigo = resp.status
-            cuerpo = resp.read(MAX_CUERPO) if codigo == 200 else b""
+            con = conexion(host, tiempo)
         except ssl.SSLError:
-            return "error_tls", None, ""
-        except (http.client.HTTPException, OSError):
-            return "sin_respuesta", None, ""
-        texto = cuerpo.decode("utf-8", "replace") if codigo == 200 else ""
-        return ("200" if codigo == 200 else "no_200"), codigo, texto
-    finally:
+            return "error_tls", None, "", f"https://{host}{camino}"
+        except (OSError, ValueError):
+            return "error_conexion", None, "", f"https://{host}{camino}"
         try:
-            con.close()
-        except OSError:
-            pass
+            try:
+                con.request("GET", camino, headers={"User-Agent": "CRIBA (auditoria propia)", "Connection": "close"})
+                resp = con.getresponse()
+                codigo = resp.status
+                location = resp.getheader("Location")
+                cuerpo = resp.read(MAX_CUERPO) if codigo == 200 else b""
+            except ssl.SSLError:
+                return "error_tls", None, "", f"https://{host}{camino}"
+            except (http.client.HTTPException, OSError):
+                return "sin_respuesta", None, "", f"https://{host}{camino}"
+        finally:
+            try:
+                con.close()
+            except OSError:
+                pass
+        url = f"https://{host}{camino}"
+        if codigo in (301, 302, 303, 307, 308):
+            destino = _destino_redireccion(location or "", host, dominio)
+            if destino is None:
+                return "no_200", codigo, "", url  # redirección fuera del dominio o no HTTPS: no se sigue
+            host, camino = destino
+            continue
+        texto = cuerpo.decode("utf-8", "replace") if codigo == 200 else ""
+        return ("200" if codigo == 200 else "no_200"), codigo, texto, url
+    return "no_200", None, "", f"https://{host}{camino}"  # demasiadas redirecciones
 
 
 def interpretar(texto: str) -> tuple[tuple[str, ...], tuple[str, ...], str | None]:
@@ -126,12 +163,11 @@ def comprobar(dominio: str, *, tiempo: float = TIEMPO, conexion: Callable[..., A
         return ResultadoSecurityTxt(dominio, fecha, "dominio_invalido")
     ultimo = ("no_encontrado", None)
     for ruta in RUTAS:
-        resultado, codigo, texto = _pedir(normal, ruta, tiempo, conexion)
+        resultado, codigo, texto, url = _pedir(normal, ruta, tiempo, conexion)
         if resultado == "200":
             campos, contactos, expira = interpretar(texto)
             if campos:  # un 200 solo es un security.txt si tiene de verdad campos del RFC 9116 (no una página HTML)
-                return ResultadoSecurityTxt(normal, fecha, "encontrado", f"https://{normal}{ruta}", codigo, campos,
-                                            contactos, expira)
+                return ResultadoSecurityTxt(normal, fecha, "encontrado", url, codigo, campos, contactos, expira)
             ultimo = ("no_encontrado", codigo)
         elif resultado == "no_200":
             ultimo = ("no_encontrado", codigo)

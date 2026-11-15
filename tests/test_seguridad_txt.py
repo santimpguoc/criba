@@ -25,21 +25,27 @@ EJEMPLO = ("# Comentario\nContact: mailto:security@acme.example\nContact: tel:+1
 
 
 class FakeResp:
-    def __init__(self, status, cuerpo=b"", tipo="text/plain"):
+    def __init__(self, status, cuerpo=b"", tipo="text/plain", location=None):
         self.status = status
         self._c = cuerpo
         self._tipo = tipo
+        self._loc = location
 
     def read(self, n=None):
         return self._c
 
     def getheader(self, k, d=None):
-        return self._tipo if k.lower() == "content-type" else d
+        if k.lower() == "content-type":
+            return self._tipo
+        if k.lower() == "location":
+            return self._loc
+        return d
 
 
 class FakeCon:
-    def __init__(self, por_ruta):
-        self.por_ruta = por_ruta
+    def __init__(self, host, mapa):
+        self.host = host
+        self.mapa = mapa
         self.pedidas = []
 
     def request(self, metodo, ruta, headers=None):
@@ -47,23 +53,21 @@ class FakeCon:
         self.pedidas.append((metodo, ruta, dict(headers or {})))
 
     def getresponse(self):
-        import ssl
-        r = self.por_ruta.get(self._ruta)
+        # busca (host, ruta) y, si no, solo la ruta (cualquier host)
+        r = self.mapa.get((self.host, self._ruta), self.mapa.get(self._ruta))
         if isinstance(r, Exception):
             raise r
-        if r is None:
-            return FakeResp(404)
-        return r
+        return r if r is not None else FakeResp(404)
 
     def close(self):
         pass
 
 
-def conexion_de(por_ruta, registro=None):
-    def conexion(dominio, tiempo):
-        c = FakeCon(por_ruta)
+def conexion_de(mapa, registro=None):
+    def conexion(host, tiempo):
+        c = FakeCon(host, mapa)
         if registro is not None:
-            registro.append((dominio, c))
+            registro.append((host, c))
         return c
     return conexion
 
@@ -118,6 +122,36 @@ class ComprobarTest(unittest.TestCase):
         con = conexion_de({"/.well-known/security.txt": FakeResp(404), "/security.txt": FakeResp(200, EJEMPLO.encode())})
         r = comprobar("acme.example", conexion=con)
         self.assertEqual((r.resultado, r.url), ("encontrado", "https://acme.example/security.txt"))
+
+    def test_sigue_redireccion_a_www(self):
+        reg = []
+        mapa = {("acme.example", "/.well-known/security.txt"): FakeResp(301, location="https://www.acme.example/.well-known/security.txt"),
+                ("www.acme.example", "/.well-known/security.txt"): FakeResp(200, EJEMPLO.encode())}
+        r = comprobar("acme.example", conexion=conexion_de(mapa, reg))
+        self.assertEqual((r.resultado, r.url), ("encontrado", "https://www.acme.example/.well-known/security.txt"))
+        self.assertEqual([h for h, _ in reg], ["acme.example", "www.acme.example"])
+
+    def test_redireccion_relativa(self):
+        mapa = {("acme.example", "/.well-known/security.txt"): FakeResp(302, location="/security.txt"),
+                ("acme.example", "/security.txt"): FakeResp(200, EJEMPLO.encode())}
+        self.assertEqual(comprobar("acme.example", conexion=conexion_de(mapa)).url, "https://acme.example/security.txt")
+
+    def test_no_sigue_redireccion_fuera_del_dominio_ni_a_http(self):
+        # el destino prohibido SÍ tiene un security.txt válido: aun así no debe seguirse
+        for loc, destino in (("https://otro.example/s", ("otro.example", "/s")),
+                             ("http://acme.example/s", ("acme.example", "/s")),
+                             ("https://malacme.example/s", ("malacme.example", "/s"))):
+            mapa = {("acme.example", "/.well-known/security.txt"): FakeResp(301, location=loc),
+                    ("acme.example", "/security.txt"): FakeResp(404),
+                    destino: FakeResp(200, EJEMPLO.encode())}
+            self.assertEqual(comprobar("acme.example", conexion=conexion_de(mapa)).resultado, "no_encontrado", loc)
+
+    def test_demasiadas_redirecciones(self):
+        # un bucle de redirecciones dentro del dominio no cuelga y hace un número acotado de peticiones
+        reg = []
+        mapa = {("acme.example", p): FakeResp(301, location="https://acme.example" + p) for p in ("/.well-known/security.txt", "/security.txt")}
+        self.assertEqual(comprobar("acme.example", conexion=conexion_de(mapa, reg)).resultado, "no_encontrado")
+        self.assertLessEqual(len(reg), 2 * (st.MAX_REDIR + 1))  # acotado por el máximo de saltos
 
     def test_no_encontrado(self):
         r = comprobar("acme.example", conexion=conexion_de({"/.well-known/security.txt": FakeResp(404), "/security.txt": FakeResp(404)}))
