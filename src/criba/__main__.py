@@ -30,6 +30,7 @@ from . import nvd
 from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
 from .tls import cargar_catalogo_tls, leer_fichero_tls
+from .vulnerabilidades import DIAS_MAX_BASE, cargar_equivalencias, consultar_fichero
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
 from .i18n import fijar_idioma, t
 from .informe import a_html, construir_informe
@@ -91,8 +92,9 @@ def _cmd_validate(args) -> int:
 def _cmd_evaluate(args) -> int:
     try:
         m = cargar_matriz(_matriz(args))
+        tcp = leer_fichero_nmap(args.tcp) if args.tcp else None
         ctx = Contexto(
-            tcp=leer_fichero_nmap(args.tcp) if args.tcp else None,
+            tcp=tcp,
             udp=leer_fichero_nmap(args.udp) if args.udp else None,
             catalogos=cargar_catalogos(_catalogos(args)),
             ssh=leer_fichero_ssh(args.ssh) if args.ssh else None,
@@ -104,11 +106,12 @@ def _cmd_evaluate(args) -> int:
             catalogo_tls=cargar_catalogo_tls(_catalogos(args)),
             banners=leer_fichero_banners(args.banners) if args.banners else None,
             patrones=cargar_catalogo_patrones(_catalogos(args)),
+            vulns=consultar_fichero(args.nvd, tcp, cargar_equivalencias(_catalogos(args))) if args.nvd and tcp else None,
         )
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
-    except (CatalogoInvalido, ValueError, OSError) as ex:
+    except (CatalogoInvalido, ValueError, OSError, nvd.ErrorNvd) as ex:
         return _error(ex)
     salida = []
     for cid in args.control or sorted(EVALUADORES):
@@ -311,13 +314,20 @@ def _cmd_report(args) -> int:
         d = cargar_dispositivo(_ruta_dispositivo(args.device))
         ctx = contexto_de(d, cargar_catalogos(_catalogos(args)), cargar_catalogo_ssh(_catalogos(args)),
                           sondeo_http.cargar_catalogo_rutas(_catalogos(args)), cargar_catalogo_tls(_catalogos(args)),
-                          cargar_catalogo_patrones(_catalogos(args)))
+                          cargar_catalogo_patrones(_catalogos(args)), nvd_ruta=_ruta_nvd(args),
+                          equivalencias=cargar_equivalencias(_catalogos(args)))
         requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
         print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
-    except (CatalogoInvalido, DispositivoInvalido, ValueError, OSError) as ex:
+    except (CatalogoInvalido, DispositivoInvalido, ValueError, OSError, nvd.ErrorNvd) as ex:
         return _error(ex)
+    if ctx.tcp is not None:
+        if ctx.vulns is None:
+            print(t("cli.vulns_missing", ruta=_ruta_nvd(args)))
+        elif not ctx.vulns.actualizada:
+            print(t("cli.vulns_old", fecha=ctx.vulns.fecha_base or "-", dias="-" if ctx.vulns.dias is None else ctx.vulns.dias,
+                    maximo=DIAS_MAX_BASE))
     inf = construir_informe(m, d, ctx, requisitos=requisitos)
     destino = Path(getattr(args, "output", None) or d.ruta)
     destino.mkdir(parents=True, exist_ok=True)
@@ -327,6 +337,12 @@ def _cmd_report(args) -> int:
     print("  " + ", ".join(f"{k}: {v}" for k, v in inf["resumen"].items() if v))
     print("  " + t("cli.open_hint", ruta=destino / "informe.html"))
     return 0
+
+
+def _ruta_nvd(args) -> Path:
+    """Base local de la NVD: la opción --nvd/--db, la variable CRIBA_NVD o vulnerabilidades/nvd.sqlite."""
+    return Path(getattr(args, "nvd", None) or getattr(args, "db", None) or os.environ.get("CRIBA_NVD")
+                or "vulnerabilidades/nvd.sqlite")
 
 
 def _cmd_analyze(args) -> int:
@@ -416,7 +432,7 @@ def _cmd_config(args) -> int:
 
 
 def _cmd_vulns(args) -> int:
-    ruta = Path(args.db or "vulnerabilidades/nvd.sqlite")
+    ruta = _ruta_nvd(args)
     clave = os.environ.get("CRIBA_NVD_API_KEY") or None
     if (args.accion or "status") == "status":
         if not ruta.is_file():
@@ -527,6 +543,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--http", help=t("opt.http"))
     e.add_argument("--tls", help=t("opt.tls"))
     e.add_argument("--banners", help=t("opt.banners"))
+    e.add_argument("--nvd", help=t("opt.db"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")

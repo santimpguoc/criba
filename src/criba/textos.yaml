@@ -190,6 +190,12 @@ cli.commands_banners:
 opt.banners:
   es: "XML de Nmap de la captura de banners (banner, http-headers)"
   en: "Nmap XML of the banner capture (banner, http-headers)"
+cli.vulns_missing:
+  es: "Aviso: no hay copia local de la NVD ({ruta}); C07 (versiones vulnerables) queda sin evidencia. Descárgala con: python -m criba vulns update"
+  en: "Warning: there is no local copy of the NVD ({ruta}); C07 (vulnerable versions) has no evidence. Download it with: python -m criba vulns update"
+cli.vulns_old:
+  es: "Aviso: la copia local de la NVD es del {fecha} (hace {dias} días; se admiten {maximo}). Actualízala con: python -m criba vulns update"
+  en: "Warning: the local copy of the NVD is from {fecha} ({dias} days ago; {maximo} are allowed). Update it with: python -m criba vulns update"
 opt.mqtt:
   es: "mqtt.json del sondeo MQTT"
   en: "mqtt.json of the MQTT probe"
@@ -328,8 +334,8 @@ cmd.vulns_update:
   es: "Descarga o actualiza la copia local desde la NVD"
   en: "Downloads or updates the local copy from the NVD"
 opt.db:
-  es: "Fichero de la base local (por defecto, vulnerabilidades/nvd.sqlite)"
-  en: "Local database file (default: vulnerabilidades/nvd.sqlite)"
+  es: "Fichero de la base local (por defecto, la variable CRIBA_NVD o vulnerabilidades/nvd.sqlite)"
+  en: "Local database file (default: the CRIBA_NVD variable or vulnerabilidades/nvd.sqlite)"
 opt.check:
   es: "Pregunta a la NVD cuántas entradas han cambiado desde la última actualización"
   en: "Asks the NVD how many entries have changed since the last update"

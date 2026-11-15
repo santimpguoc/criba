@@ -2,7 +2,7 @@ import io
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -25,7 +25,7 @@ class ConfigTest(unittest.TestCase):
 
     def main(self, *args):
         buf = io.StringIO()
-        with redirect_stdout(buf):
+        with redirect_stdout(buf), redirect_stderr(io.StringIO()):  # argparse escribe sus rechazos en stderr
             rc = cli.main(list(args))
         return rc, buf.getvalue()
 

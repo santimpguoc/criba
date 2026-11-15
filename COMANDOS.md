@@ -53,6 +53,12 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 ningún dato de los dispositivos; solo pide el catálogo, por páginas y por fechas. El análisis de un dispositivo usa la
 copia local y no necesita red. La carpeta `vulnerabilidades/` no se sube al repositorio.
 
+`report` (y por tanto `analyze`) usa esa copia para C07 sin conectarse a nada: toma el CPE que Nmap asigna a cada
+servicio (por ejemplo `cpe:/a:openbsd:openssh:9.6p1`), traduce el fabricante con
+`catalogos/vulnerabilidades/equivalencias_cpe.yaml` y busca las vulnerabilidades cuyo rango de versiones lo incluye.
+Avisa si no hay copia o si tiene más de 7 días. Para usar una copia en otra carpeta: variable `CRIBA_NVD` (ruta al
+fichero) o `evaluate --nvd`.
+
 ## Idioma y configuración
 
 ```powershell

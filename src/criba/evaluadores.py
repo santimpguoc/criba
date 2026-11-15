@@ -2,7 +2,7 @@
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
 Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C04 (escaneo TLS, catálogo y acceso en
-claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C06 (sondeo MQTT), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
+claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -24,6 +24,7 @@ from .mqtt import SondeoMqtt, puertos_mqtt_de
 from .rutas import CatalogoRutas, SondeoHttp, puertos_web_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 from .tls import CatalogoTls, EscaneoTls
+from .vulnerabilidades import DIAS_MAX_BASE, ConsultaVulns, cpe_con_version, servicios_de
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class Contexto:
     catalogo_tls: CatalogoTls | None = None
     banners: EscaneoBanners | None = None
     patrones: CatalogoPatrones | None = None
+    vulns: ConsultaVulns | None = None
 
 
 @dataclass(frozen=True)
@@ -326,6 +328,59 @@ def _c06(ctx: Contexto):
     ), ev
 
 
+def _c07(ctx: Contexto):
+    """Versiones con vulnerabilidades conocidas. Nunca demuestra cumplimiento (la matriz lo impide). No cumple si la
+    versión identificada de algún servicio coincide con un criterio de producto afectado de la copia local de la NVD."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    servicios = servicios_de(ctx.tcp)
+    pre["PRE-VERSION-IDENTIFICADA"] = bool(servicios) and all(cpe_con_version(p) is not None for p in servicios)
+    cons = ctx.vulns
+    pre["PRE-BASE-VULN-ACTUALIZADA"] = cons is not None and cons.actualizada
+    if ctx.tcp is not None and not servicios:
+        return Senales(precondiciones=pre, servicio_presente=False), {"servicios": []}
+    lista: list[dict[str, Any]] = []
+    incumplimiento = False
+    for s in (cons.servicios if cons is not None else ()):
+        if s.version is None:
+            lista.append({"puerto": f"{s.numero}/tcp", "servicio": s.servicio, "version_detectada": None,
+                          "nota": "Nmap no ha dado una versión (CPE) para este servicio"})
+            continue
+        incumplimiento = incumplimiento or bool(s.coincidencias)
+        gravedades: dict[str, int] = {}
+        for c in s.coincidencias:
+            gravedades[c.gravedad or "SIN_PUNTUACION"] = gravedades.get(c.gravedad or "SIN_PUNTUACION", 0) + 1
+        lista.append({
+            "puerto": f"{s.numero}/tcp",
+            "servicio": s.servicio,
+            "cpe": s.cpe,
+            "version_detectada": s.version,
+            "productos_consultados_en_nvd": list(s.productos_nvd),
+            "identificadores_encontrados": [
+                {"cve": c.cve, "gravedad": c.gravedad, "puntuacion": c.puntuacion} for c in s.coincidencias],
+            "total_por_gravedad": gravedades,
+            "solo_vulnerables_en_combinacion": list(s.condicionales),
+            "posible_parche_de_distribucion": s.aviso_distribucion,
+        })
+    ev: dict[str, Any] = {"servicios": lista}
+    if cons is None:
+        ev["base_de_vulnerabilidades_y_fecha"] = "sin copia local de la NVD (python -m criba vulns update)"
+    else:
+        ev["base_de_vulnerabilidades_y_fecha"] = (
+            f"NVD, copia local al día hasta {cons.fecha_base} (hace {cons.dias} días; máximo admitido {DIAS_MAX_BASE}),"
+            f" {cons.total_cves_base} vulnerabilidades" if cons.fecha_base else "NVD, copia local incompleta")
+        ev["limitaciones"] = [
+            "Los parches de la distribución no cambian el número de versión: puede haber vulnerabilidades ya corregidas.",
+            "Las vulnerabilidades que la NVD aún no ha analizado no tienen datos de producto y no se detectan.",
+        ]
+    if ctx.tcp is not None:
+        ev["fecha"] = ctx.tcp.fecha
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=incumplimiento,
+    ), ev
+
+
 def _c09(ctx: Contexto):
     """Información sensible en banners y respuestas iniciales. Nunca demuestra cumplimiento: no encontrar patrones no
     prueba que no se exponga información. No cumple si el banner o las cabeceras de algún servicio abierto contienen
@@ -423,6 +478,7 @@ EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C04": _c04,
     "CRIBA-C05": _c05,
     "CRIBA-C06": _c06,
+    "CRIBA-C07": _c07,
     "CRIBA-C09": _c09,
     "CRIBA-C10": _c10,
     "CRIBA-C11": _c11,

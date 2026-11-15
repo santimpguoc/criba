@@ -32,6 +32,7 @@ class Puerto:
     version: str | None = None
     tunel: str | None = None
     metodo: str | None = None
+    cpes: tuple[str, ...] = ()  # CPE 2.2 que Nmap asigna al servicio (cpe:/a:fabricante:producto:versión)
 
     @property
     def abierto(self) -> bool:
@@ -148,6 +149,8 @@ def leer_xml_nmap(texto: str) -> Escaneo:
                         version=sv.get("version") if sv is not None else None,
                         tunel=sv.get("tunnel") if sv is not None else None,
                         metodo=sv.get("method") if sv is not None else None,
+                        cpes=tuple((c.text or "").strip() for c in sv.findall("cpe") if (c.text or "").strip())[:10]
+                        if sv is not None else (),
                     )
                 )
 

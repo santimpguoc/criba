@@ -30,6 +30,7 @@ from .i18n import t
 from .evaluadores import Contexto
 from .banners import CatalogoPatrones, leer_fichero_banners
 from .mqtt import leer_fichero_mqtt
+from .vulnerabilidades import consultar_fichero
 from .rutas import CatalogoRutas, leer_fichero_http
 from .ssh import CatalogoSsh, leer_fichero_ssh
 from .tls import CatalogoTls, leer_fichero_tls
@@ -200,9 +201,11 @@ def cargar_aportaciones(ruta: str | Path) -> dict[str, Any]:
 
 def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh | None = None,
                 rutas_admin: CatalogoRutas | None = None, catalogo_tls: CatalogoTls | None = None,
-                patrones: CatalogoPatrones | None = None) -> Contexto:
+                patrones: CatalogoPatrones | None = None, nvd_ruta: Path | None = None,
+                equivalencias: dict | None = None, ahora=None) -> Contexto:
+    tcp = leer_fichero_nmap(str(dispositivo.ruta_tcp)) if dispositivo.ruta_tcp.is_file() else None
     return Contexto(
-        tcp=leer_fichero_nmap(str(dispositivo.ruta_tcp)) if dispositivo.ruta_tcp.is_file() else None,
+        tcp=tcp,
         udp=leer_fichero_nmap(str(dispositivo.ruta_udp)) if dispositivo.ruta_udp.is_file() else None,
         catalogos=catalogos,
         aportaciones=cargar_aportaciones(dispositivo.ruta),
@@ -215,4 +218,5 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         catalogo_tls=catalogo_tls,
         banners=leer_fichero_banners(dispositivo.ruta_banners) if dispositivo.ruta_banners.is_file() else None,
         patrones=patrones,
+        vulns=consultar_fichero(nvd_ruta, tcp, equivalencias or {}, ahora) if nvd_ruta is not None and tcp is not None else None,
     )

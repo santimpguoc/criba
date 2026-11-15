@@ -12,3 +12,5 @@ _dir = tempfile.mkdtemp(prefix="criba-tests-")
 atexit.register(shutil.rmtree, _dir, ignore_errors=True)
 os.environ["CRIBA_CONFIG"] = os.path.join(_dir, "config.yaml")
 os.environ.pop("CRIBA_LANG", None)
+# Las pruebas nunca usan la copia real de la NVD que pueda haber en la carpeta del proyecto.
+os.environ["CRIBA_NVD"] = os.path.join(_dir, "no-existe", "nvd.sqlite")

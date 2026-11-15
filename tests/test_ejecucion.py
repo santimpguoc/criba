@@ -4,7 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -574,7 +574,7 @@ class AyudaTest(unittest.TestCase):
 
     def test_orden_desconocida_remite_a_la_ayuda(self):
         buf = io.StringIO()
-        with redirect_stdout(buf):
+        with redirect_stdout(buf), redirect_stderr(io.StringIO()):  # el rechazo de argparse va a stderr
             rc = cli.main(["haceralgo"])
         self.assertNotEqual(rc, 0)
         self.assertIn("python -m criba help", buf.getvalue())
