@@ -1,6 +1,7 @@
 import io
 import aislar  # noqa: F401  (aísla la configuración del usuario)
 import os
+import json
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from test_evaluadores import xml  # XML de Nmap sintético
 from test_ssh import MODERNOS, xml_ssh
 from test_banners import xml_banners
 from test_tls import xml_tls
+from test_vulners import xml_vulners
 
 RAIZ = Path(__file__).resolve().parents[1]
 CATS = str(RAIZ / "catalogos")
@@ -25,7 +27,7 @@ MATRIZ = str(RAIZ / "matriz" / "criba_matriz_v0.3.yaml")
 def nmap_falso(contenidos=None, codigo=0, lanzadas=None):
     """Sustituye a subprocess.run: escribe el XML sintético donde la orden dice -oX."""
     contenidos = contenidos or {"tcp": xml(), "udp": xml("udp", "161,5683")}
-    contenidos = {"ssh": xml_ssh(), "tls": xml_tls(), **contenidos}
+    contenidos = {"ssh": xml_ssh(), "tls": xml_tls(), "vulners": xml_vulners(), **contenidos}
 
     def ejecutor(orden, shell=False, timeout=None):
         assert shell is False
@@ -34,6 +36,7 @@ def nmap_falso(contenidos=None, codigo=0, lanzadas=None):
         salida = orden[orden.index("-oX") + 1]
         guion = orden[orden.index("--script") + 1] if "--script" in orden else ""
         proto = "udp" if "-sU" in orden else "tls" if "ssl" in guion else "banners" if "banner" in guion \
+            else "vulners" if guion == "vulners" \
             else "ssh" if guion else "tcp"
         if proto == "banners" and "banners" not in contenidos:  # por defecto, banners sin nada sensible de esos puertos
             pedidos = orden[orden.index("-p") + 1]
@@ -137,7 +140,8 @@ class CliEscanearTest(unittest.TestCase):
         with mock.patch.object(cli, "ejecutar_escaneo", lambda *a, **k: orig(*a, ejecutor=ej, **k)), \
              mock.patch.object(cli.sondeo_mqtt, "sondear", sondeo or sin_red), \
              mock.patch.object(cli.sondeo_http, "sondear", sondeo_web or sin_red), \
-             mock.patch("builtins.input", return_value=respuesta), redirect_stdout(buf):
+             mock.patch("builtins.input", **({"side_effect": respuesta} if isinstance(respuesta, list)
+                                             else {"return_value": respuesta})), redirect_stdout(buf):
             rc = cli.main(args + ["--catalogs", CATS, "--matrix", MATRIZ])
         return rc, buf.getvalue(), lanzadas
 
@@ -493,6 +497,96 @@ class CliEscanearTest(unittest.TestCase):
     def test_commands_incluye_la_orden_de_banners(self):
         _, salida, _ = self.correr(["commands", str(self.dis)])
         self.assertIn("--script banner,http-headers", salida)
+
+    def con_versiones(self, **kw):
+        """TCP con CPE y versión en SSH (como el de la VM) y MQTT sin versión."""
+        from test_vulnerabilidades import MQTT, SSH
+        tcp = ('<nmaprun scanner="nmap" args="nmap" start="1794550000" version="7.993">'
+               '<scaninfo type="connect" protocol="tcp" numservices="65535" services="1-65535"/>'
+               f'<host><status state="up"/><ports>{SSH}{MQTT}</ports></host>'
+               '<runstats><finished exit="success"/></runstats></nmaprun>')
+        return {"tcp": tcp, "udp": xml("udp", "161,5683"), **kw}
+
+    def mqtt_rechaza(self):
+        from criba.mqtt import SondeoMqtt, SondeoPuerto
+        return lambda ip, puertos, **_: SondeoMqtt(ip, "2026-11-15T08:00:00+00:00", tuple(
+            SondeoPuerto(n, tls, "connack", 5) for n, tls in sorted(puertos.items())))
+
+    def vulners_lanzado(self, lanz):
+        return [o for o in lanz if "vulners" in o]
+
+    def test_con_yes_y_sin_opcion_no_se_pregunta_ni_se_hace(self):
+        (self.dis / "vulners.xml").write_text("viejo", encoding="utf-8")
+        lanz: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes"], respuesta=[],
+                                    ejecutor=nmap_falso(self.con_versiones(), lanzadas=lanz), sondeo=self.mqtt_rechaza())
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.vulners_lanzado(lanz), [])
+        self.assertNotIn("vulners.com", salida)
+        self.assertFalse((self.dis / "vulners.xml").exists())  # el de otra ejecución no se mezcla
+
+    def test_con_opcion_y_yes_se_hace_avisando_de_lo_que_se_envia(self):
+        lanz: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes", "--vulners"], respuesta=[],
+                                    ejecutor=nmap_falso(self.con_versiones(), lanzadas=lanz), sondeo=self.mqtt_rechaza())
+        self.assertEqual(rc, 0)
+        (orden,) = self.vulners_lanzado(lanz)
+        self.assertEqual(orden[orden.index("-p") + 1], "22")  # solo los servicios con versión
+        self.assertEqual(orden[-1], "192.168.1.20")
+        self.assertIn("vulners.com", salida)
+        self.assertIn("fabricante, el producto y la versión", salida)
+        self.assertTrue((self.dis / "vulners.xml").is_file())
+        c07 = json.loads((self.dis / "informe.json").read_text(encoding="utf-8"))
+        c07 = next(c for c in c07["controles"] if c["control"] == "CRIBA-C07")
+        self.assertIn("comparacion_en_linea", c07["evidencia"])
+
+    def test_sin_opcion_se_pregunta_y_se_respeta_la_respuesta(self):
+        for respuestas, hecho in ((["s", "n"], False), (["s", ""], False), (["s", "s"], True)):
+            lanz: list = []
+            rc, salida, _ = self.correr(["analyze", str(self.dis)], respuesta=list(respuestas),
+                                        ejecutor=nmap_falso(self.con_versiones(), lanzadas=lanz), sondeo=self.mqtt_rechaza())
+            self.assertEqual(rc, 0, respuestas)
+            self.assertEqual(bool(self.vulners_lanzado(lanz)), hecho, respuestas)
+            self.assertIn("vulners.com", salida)
+
+    def test_con_opcion_y_sin_yes_pide_su_propia_confirmacion(self):
+        lanz: list = []
+        self.correr(["analyze", str(self.dis), "--vulners"], respuesta=["s", "n"],
+                    ejecutor=nmap_falso(self.con_versiones(), lanzadas=lanz), sondeo=self.mqtt_rechaza())
+        self.assertEqual(self.vulners_lanzado(lanz), [])
+
+    def test_si_vulners_falla_el_informe_se_genera_igual(self):
+        def ejecutor(orden, shell=False, timeout=None):
+            if "vulners" in orden:
+                return subprocess.CompletedProcess(orden, 1)
+            return nmap_falso(self.con_versiones())(orden, shell, timeout)
+
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes", "--vulners"], respuesta=[], ejecutor=ejecutor,
+                                    sondeo=self.mqtt_rechaza())
+        self.assertEqual(rc, 0)
+        self.assertIn("ha fallado", salida)
+        self.assertFalse((self.dis / "vulners.xml").exists())
+        self.assertTrue((self.dis / "informe.json").exists())
+
+    def test_sin_servicios_con_version_no_se_hace(self):
+        lanz: list = []
+        rc, salida, _ = self.correr(["analyze", str(self.dis), "--yes", "--vulners"], respuesta=[],
+                                    ejecutor=nmap_falso(self.con_ssh(), lanzadas=lanz))
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.vulners_lanzado(lanz), [])
+        self.assertIn("No hay servicios con versión identificada", salida)
+
+    def test_solo_udp_no_pregunta_ni_toca_el_vulners_xml(self):
+        (self.dis / "vulners.xml").write_text("anterior", encoding="utf-8")
+        rc, salida, _ = self.correr(["scan", str(self.dis), "--udp-only"], respuesta=["s"])
+        self.assertEqual(rc, 0)
+        self.assertNotIn("vulners.com", salida)
+        self.assertEqual((self.dis / "vulners.xml").read_text(encoding="utf-8"), "anterior")
+
+    def test_commands_incluye_la_orden_de_vulners_como_opcional(self):
+        _, salida, _ = self.correr(["commands", str(self.dis)])
+        self.assertIn("Opcional, en línea", salida)
+        self.assertIn("--script vulners", salida)
 
     def test_solo_udp_no_toca_ni_lanza_ssh(self):
         (self.dis / "ssh.xml").write_text("anterior", encoding="utf-8")

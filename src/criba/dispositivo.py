@@ -5,6 +5,7 @@
   ssh.xml            algoritmos SSH (scripts de Nmap), si el TCP detectó SSH
   tls.xml            versiones y cifrados TLS (script de Nmap), si el TCP detectó interfaz web con TLS
   banners.xml        banners y cabeceras de los servicios abiertos (scripts de Nmap)
+  vulners.xml        comparación opcional en línea con vulners.com (C07), solo si se pidió
   http.json          sondeo de rutas de administración de CRIBA, si el TCP detectó interfaz web
   mqtt.json          sondeo MQTT de CRIBA (conexión anónima), si el TCP detectó MQTT
   aportaciones.yaml  lo aportado por el fabricante o anotado por el operador (ver documental.py)
@@ -31,6 +32,7 @@ from .evaluadores import Contexto
 from .banners import CatalogoPatrones, leer_fichero_banners
 from .mqtt import leer_fichero_mqtt
 from .vulnerabilidades import consultar_fichero
+from .vulners import leer_fichero_vulners
 from .rutas import CatalogoRutas, leer_fichero_http
 from .ssh import CatalogoSsh, leer_fichero_ssh
 from .tls import CatalogoTls, leer_fichero_tls
@@ -82,6 +84,10 @@ class Dispositivo:
     @property
     def ruta_banners(self) -> Path:
         return self.ruta / "banners.xml"
+
+    @property
+    def ruta_vulners(self) -> Path:
+        return self.ruta / "vulners.xml"
 
     @property
     def ruta_http(self) -> Path:
@@ -218,5 +224,6 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         catalogo_tls=catalogo_tls,
         banners=leer_fichero_banners(dispositivo.ruta_banners) if dispositivo.ruta_banners.is_file() else None,
         patrones=patrones,
+        vulners=leer_fichero_vulners(dispositivo.ruta_vulners) if dispositivo.ruta_vulners.is_file() else None,
         vulns=consultar_fichero(nvd_ruta, tcp, equivalencias or {}, ahora) if nvd_ruta is not None and tcp is not None else None,
     )

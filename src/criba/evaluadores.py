@@ -24,6 +24,7 @@ from .mqtt import SondeoMqtt, puertos_mqtt_de
 from .rutas import CatalogoRutas, SondeoHttp, puertos_web_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 from .tls import CatalogoTls, EscaneoTls
+from .vulners import EscaneoVulners
 from .vulnerabilidades import DIAS_MAX_BASE, ConsultaVulns, cpe_con_version, servicios_de
 
 
@@ -45,6 +46,7 @@ class Contexto:
     banners: EscaneoBanners | None = None
     patrones: CatalogoPatrones | None = None
     vulns: ConsultaVulns | None = None
+    vulners: EscaneoVulners | None = None
 
 
 @dataclass(frozen=True)
@@ -360,6 +362,7 @@ def _c07(ctx: Contexto):
             "total_por_gravedad": gravedades,
             "solo_vulnerables_en_combinacion": list(s.condicionales),
             "posible_parche_de_distribucion": s.aviso_distribucion,
+            **({"comparacion_vulners": _comparar_vulners(ctx.vulners, s)} if ctx.vulners is not None else {}),
         })
     ev: dict[str, Any] = {"servicios": lista}
     if cons is None:
@@ -372,6 +375,9 @@ def _c07(ctx: Contexto):
             "Los parches de la distribución no cambian el número de versión: puede haber vulnerabilidades ya corregidas.",
             "Las vulnerabilidades que la NVD aún no ha analizado no tienen datos de producto y no se detectan.",
         ]
+    if ctx.vulners is not None:
+        ev["comparacion_en_linea"] = (
+            f"script vulners de Nmap {ctx.vulners.version_nmap} ({ctx.vulners.fecha}); solo informativa, no decide el estado")
     if ctx.tcp is not None:
         ev["fecha"] = ctx.tcp.fecha
     return Senales(
@@ -379,6 +385,20 @@ def _c07(ctx: Contexto):
         servicio_presente=True if ctx.tcp is not None else None,
         incumplimiento=incumplimiento,
     ), ev
+
+
+def _comparar_vulners(esc: EscaneoVulners, s) -> dict[str, Any] | str:
+    """CVE que ve cada fuente para un servicio. No interviene en el estado."""
+    pv = esc.puerto(s.numero)
+    if pv is None or not pv.con_datos:
+        return "sin datos de vulners (sin respuesta de vulners.com o sin coincidencias)"
+    local = {c.cve for c in s.coincidencias}
+    return {
+        "en_ambas": len(local & pv.cves),
+        "solo_en_la_copia_local": sorted(local - pv.cves),
+        "solo_en_vulners": sorted(pv.cves - local),
+        "referencias_a_exploits_publicos": pv.exploits,
+    }
 
 
 def _c09(ctx: Contexto):

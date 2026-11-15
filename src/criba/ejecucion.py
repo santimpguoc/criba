@@ -18,6 +18,7 @@ from typing import Callable
 
 from .escaneo import Escaneo, comando_tcp, comando_udp, leer_fichero_nmap
 from .banners import comando_banners, leer_fichero_banners
+from .vulners import comando_vulners, leer_fichero_vulners
 from .ssh import EscaneoSsh, comando_ssh, leer_fichero_ssh
 from .tls import comando_tls, leer_fichero_tls
 from .i18n import t
@@ -88,7 +89,8 @@ def ejecutar_escaneo(
     if not tmp.is_file():
         return False, t("run.no_xml"), None
     try:
-        esc = {"ssh": leer_fichero_ssh, "tls": leer_fichero_tls, "banners": leer_fichero_banners}.get(protocolo, leer_fichero_nmap)(str(tmp))
+        esc = {"ssh": leer_fichero_ssh, "tls": leer_fichero_tls, "banners": leer_fichero_banners,
+               "vulners": leer_fichero_vulners}.get(protocolo, leer_fichero_nmap)(str(tmp))
     except ValueError as e:
         tmp.unlink(missing_ok=True)
         return False, t("run.invalid_xml", msg=e), None
@@ -118,6 +120,13 @@ def orden_banners(nmap: str, ip: str, destino: Path, puertos: frozenset[int]) ->
     o = comando_banners(ip, puertos, str(destino) + ".tmp")
     o[0] = nmap
     return ("banners", o, destino)
+
+
+def orden_vulners(nmap: str, ip: str, destino: Path, puertos: frozenset[int]) -> tuple[str, list[str], Path]:
+    """Comparación en línea con vulners.com (opcional). Mismo formato que `ordenes`."""
+    o = comando_vulners(ip, puertos, str(destino) + ".tmp")
+    o[0] = nmap
+    return ("vulners", o, destino)
 
 
 def puertos_ssh_de(esc: Escaneo | None) -> frozenset[int]:

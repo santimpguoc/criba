@@ -124,15 +124,9 @@ cli.commands_header:
 cli.nothing_to_scan:
   es: "Nada que escanear con esas opciones."
   en: "Nothing to scan with those options."
-cli.device_line:
-  es: "Dispositivo: {id} ({nombre}) - IP {ip}"
-  en: "Device: {id} ({nombre}) - IP {ip}"
-cli.will_run:
-  es: "Se ejecutará Nmap contra ese dispositivo: {protocolos}."
-  en: "Nmap will be run against that device: {protocolos}."
 cli.will_run_ssh:
-  es: "Si el escaneo TCP detecta SSH, también se listarán los algoritmos que ofrece el servidor (scripts de Nmap ssh2-enum-algos y sshv1)."
-  en: "If the TCP scan detects SSH, the algorithms the server offers will also be listed (Nmap scripts ssh2-enum-algos and sshv1)."
+  es: "Si hay SSH: algoritmos que ofrece el servidor (Nmap ssh2-enum-algos y sshv1)"
+  en: "If there is SSH: algorithms offered by the server (Nmap ssh2-enum-algos and sshv1)"
 cli.ssh_not_detected:
   es: "No se ha detectado SSH en el escaneo TCP: no se listan algoritmos SSH."
   en: "No SSH detected in the TCP scan: SSH algorithms are not listed."
@@ -140,8 +134,8 @@ cli.commands_ssh:
   es: "# Escaneo SSH: solo se lanza si el TCP detecta SSH (puertos tomados de tcp.xml; 22 por defecto)"
   en: "# SSH scan: only run if the TCP scan detects SSH (ports taken from tcp.xml; 22 by default)"
 cli.will_run_mqtt:
-  es: "Si detecta MQTT, CRIBA probará una conexión anónima al broker y una suscripción de prueba a '#' (no publica nada ni guarda mensajes)."
-  en: "If it detects MQTT, CRIBA will try an anonymous connection to the broker and a test subscription to '#' (it publishes nothing and stores no messages)."
+  es: "Si hay MQTT: conexión anónima y suscripción de prueba a '#' (no publica ni guarda mensajes)"
+  en: "If there is MQTT: anonymous connection and test subscription to '#' (publishes and stores nothing)"
 cli.mqtt_not_detected:
   es: "No se ha detectado MQTT en el escaneo TCP: no se prueba la conexión anónima."
   en: "No MQTT detected in the TCP scan: the anonymous connection is not tested."
@@ -152,8 +146,8 @@ cli.commands_mqtt:
   es: "# Sondeo MQTT: lo hace CRIBA sin Nmap (scan o analyze), solo si el TCP detecta MQTT"
   en: "# MQTT probe: done by CRIBA itself, without Nmap (scan or analyze), only if the TCP scan detects MQTT"
 cli.will_run_http:
-  es: "Si detecta una interfaz web, CRIBA pedirá sin autenticación una lista de rutas de administración (solo GET; no envía formularios ni guarda contenido)."
-  en: "If it detects a web interface, CRIBA will request a list of administration paths without authentication (GET only; it submits no forms and stores no content)."
+  es: "Si hay web: rutas de administración sin autenticar (solo GET; no guarda contenido)"
+  en: "If there is web: administration paths without authentication (GET only; stores no content)"
 cli.http_not_detected:
   es: "No se ha detectado interfaz web en el escaneo TCP: no se prueban rutas de administración."
   en: "No web interface detected in the TCP scan: administration paths are not tested."
@@ -170,8 +164,8 @@ opt.http:
   es: "http.json del sondeo de rutas de administración"
   en: "http.json of the administration path probe"
 cli.will_run_tls:
-  es: "Si detecta una interfaz web con TLS, también se listarán las versiones y cifrados que acepta (script de Nmap ssl-enum-ciphers)."
-  en: "If it detects a web interface with TLS, the versions and ciphers it accepts will also be listed (Nmap script ssl-enum-ciphers)."
+  es: "Si hay web con TLS: versiones y cifrados que acepta (Nmap ssl-enum-ciphers)"
+  en: "If there is web with TLS: versions and ciphers it accepts (Nmap ssl-enum-ciphers)"
 cli.tls_not_detected:
   es: "No se ha detectado interfaz web con TLS en el escaneo TCP: no se lanza el escaneo TLS."
   en: "No web interface with TLS detected in the TCP scan: the TLS scan is not run."
@@ -182,8 +176,8 @@ opt.tls:
   es: "XML de Nmap del escaneo TLS (ssl-enum-ciphers)"
   en: "Nmap XML of the TLS scan (ssl-enum-ciphers)"
 cli.will_run_banners:
-  es: "En los puertos abiertos se capturará lo que cada servicio envía al conectar y las cabeceras web (scripts de Nmap banner y http-headers)."
-  en: "On open ports, what each service sends on connection and the web headers will be captured (Nmap scripts banner and http-headers)."
+  es: "En los puertos abiertos: banners y cabeceras web (Nmap banner y http-headers)"
+  en: "On open ports: banners and web headers (Nmap banner and http-headers)"
 cli.commands_banners:
   es: "# Captura de banners (puertos TCP abiertos tomados de tcp.xml, o 22 y 80 por defecto)"
   en: "# Banner capture (open TCP ports taken from tcp.xml, or 22 and 80 by default)"
@@ -196,6 +190,27 @@ cli.vulns_missing:
 cli.vulns_old:
   es: "Aviso: la copia local de la NVD es del {fecha} (hace {dias} días; se admiten {maximo}). Actualízala con: python -m criba vulns update"
   en: "Warning: the local copy of the NVD is from {fecha} ({dias} days ago; {maximo} are allowed). Update it with: python -m criba vulns update"
+opt.vulners:
+  es: "Compara también C07 en línea con vulners.com (envía fabricante, producto y versión de cada servicio)"
+  en: "Also compares C07 online with vulners.com (sends vendor, product and version of each service)"
+opt.vulners_xml:
+  es: "XML de Nmap del script vulners (comparación en línea de C07)"
+  en: "Nmap XML of the vulners script (online comparison for C07)"
+cli.vulners_warning:
+  es: "Comparación en línea de C07 (opcional).\nEl script vulners de Nmap enviará a vulners.com el fabricante, el producto y la versión de cada servicio identificado. Nada más del dispositivo.\nEl estado de C07 lo sigue decidiendo la copia local de la NVD."
+  en: "Online comparison for C07 (optional).\nThe Nmap vulners script will send vulners.com the vendor, product and version of each identified service. Nothing else about the device.\nThe C07 state is still decided by the local copy of the NVD."
+cli.ask_vulners:
+  es: "¿Hacer también la comparación en línea? [s/N] "
+  en: "Also run the online comparison? [y/N] "
+cli.vulners_no_versions:
+  es: "No hay servicios con versión identificada: no se hace la comparación en línea."
+  en: "There are no services with an identified version: the online comparison is not run."
+cli.vulners_failed:
+  es: "Aviso: la comparación en línea con vulners.com ha fallado ({msg}); el informe se genera igual."
+  en: "Warning: the online comparison with vulners.com failed ({msg}); the report is generated anyway."
+cli.commands_vulners:
+  es: "# Opcional, en línea: comparación de C07 con vulners.com (envía fabricante, producto y versión de cada servicio)"
+  en: "# Optional, online: C07 comparison with vulners.com (sends vendor, product and version of each service)"
 opt.mqtt:
   es: "mqtt.json del sondeo MQTT"
   en: "mqtt.json of the MQTT probe"
@@ -208,6 +223,24 @@ cli.own_devices_only:
 cli.udp_admin_warning:
   es: "Aviso: el escaneo UDP necesita una consola de administrador; si falla, repítelo así."
   en: "Warning: the UDP scan needs an administrator console; if it fails, run it again that way."
+cli.banner_scan:
+  es: "Análisis de {id}"
+  en: "Analysis of {id}"
+cli.device_detail:
+  es: "{nombre} - IP {ip}"
+  en: "{nombre} - IP {ip}"
+cli.plan_header:
+  es: "Se va a hacer contra este dispositivo:"
+  en: "This will be done against this device:"
+cli.plan_tcp:
+  es: "Nmap TCP: todos los puertos y versión de cada servicio"
+  en: "Nmap TCP: all ports and the version of each service"
+cli.plan_udp:
+  es: "Nmap UDP: puertos habituales de servicios IoT"
+  en: "Nmap UDP: usual ports of IoT services"
+cli.report_title:
+  es: "Informe generado"
+  en: "Report generated"
 cli.confirm:
   es: "¿Continuar? [s/N] "
   en: "Continue? [y/N] "
@@ -215,8 +248,8 @@ cli.cancelled:
   es: "Cancelado."
   en: "Cancelled."
 cli.scan_header:
-  es: "--- Escaneo {proto} ---"
-  en: "--- {proto} scan ---"
+  es: "Escaneo {proto}"
+  en: "{proto} scan"
 cli.saved:
   es: "Guardado {ruta}"
   en: "Saved {ruta}"
@@ -339,6 +372,12 @@ opt.db:
 opt.check:
   es: "Pregunta a la NVD cuántas entradas han cambiado desde la última actualización"
   en: "Asks the NVD how many entries have changed since the last update"
+vulns.banner_update:
+  es: "Copia local de la NVD: actualización"
+  en: "Local copy of the NVD: update"
+vulns.banner_check:
+  es: "Copia local de la NVD: comprobar novedades"
+  en: "Local copy of the NVD: check for changes"
 vulns.none:
   es: "No hay copia local de la NVD en {ruta}. Descárgala con: python -m criba vulns update"
   en: "There is no local copy of the NVD at {ruta}. Download it with: python -m criba vulns update"

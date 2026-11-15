@@ -15,13 +15,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config as cfg
+from .consola import aviso, cabecera, confirmar, decir, seccion
+from .consola import lista as lista_
 from .catalogos import CatalogoInvalido, cargar_catalogos
 from .dispositivo import (
     CAMPOS_EDITABLES, RE_ID, DispositivoInvalido, actualizar_dispositivo, cargar_dispositivo, contexto_de,
     crear_dispositivo, eliminar_dispositivo, listar_dispositivos,
 )
 from .ejecucion import (
-    NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, orden_banners, orden_ssh, orden_tls, ordenes, puertos_ssh_de,
+    NmapNoEncontrado, es_administrador, ejecutar_escaneo, localizar_nmap, orden_banners, orden_ssh, orden_tls, orden_vulners, ordenes, puertos_ssh_de,
 )
 from .escaneo import leer_fichero_nmap
 from .banners import cargar_catalogo_patrones, leer_fichero_banners
@@ -31,6 +33,7 @@ from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
 from .tls import cargar_catalogo_tls, leer_fichero_tls
 from .vulnerabilidades import DIAS_MAX_BASE, cargar_equivalencias, consultar_fichero
+from .vulners import leer_fichero_vulners, puertos_vulners_de
 from .evaluadores import EVALUADORES, Contexto, evaluar_control
 from .i18n import fijar_idioma, t
 from .informe import a_html, construir_informe
@@ -38,7 +41,6 @@ from .requisitos import cargar_requisitos
 from .matriz import MatrizInvalida, cargar_matriz
 
 RAIZ_PAQUETE = Path(__file__).resolve().parents[2]
-RESPUESTAS_SI = ("s", "si", "sí", "y", "yes")
 
 
 def _por_defecto(rel: str) -> str:
@@ -68,12 +70,12 @@ def _ruta_dispositivo(texto: str) -> Path:
 
 
 def _error(msg) -> int:
-    print(t("cli.error", msg=msg))
+    decir(t("cli.error", msg=msg))
     return 1
 
 
 def _cmd_help(args) -> int:
-    print(t("help.text"))
+    decir(t("help.text"))
     return 0
 
 
@@ -81,11 +83,11 @@ def _cmd_validate(args) -> int:
     try:
         m = cargar_matriz(args.matriz)
     except MatrizInvalida as ex:
-        print(t("cli.matrix_invalid_n", n=len(ex.errores)))
+        decir(t("cli.matrix_invalid_n", n=len(ex.errores)))
         for e in ex.errores:
             print(f"  - {e}")
         return 1
-    print(t("cli.matrix_valid", version=m.version, controles=len(m.controles), precondiciones=len(m.todas_las_precondiciones)))
+    decir(t("cli.matrix_valid", version=m.version, controles=len(m.controles), precondiciones=len(m.todas_las_precondiciones)))
     return 0
 
 
@@ -106,10 +108,11 @@ def _cmd_evaluate(args) -> int:
             catalogo_tls=cargar_catalogo_tls(_catalogos(args)),
             banners=leer_fichero_banners(args.banners) if args.banners else None,
             patrones=cargar_catalogo_patrones(_catalogos(args)),
+            vulners=leer_fichero_vulners(args.vulners_xml) if args.vulners_xml else None,
             vulns=consultar_fichero(args.nvd, tcp, cargar_equivalencias(_catalogos(args))) if args.nvd and tcp else None,
         )
     except MatrizInvalida as ex:
-        print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
+        decir(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
     except (CatalogoInvalido, ValueError, OSError, nvd.ErrorNvd) as ex:
         return _error(ex)
@@ -140,26 +143,29 @@ def _cmd_commands(args) -> int:
         d, puertos_udp = _plan(args)
     except (CatalogoInvalido, DispositivoInvalido, OSError) as ex:
         return _error(ex)
-    print(t("cli.commands_header").rstrip("\n"))
+    decir(t("cli.commands_header").rstrip("\n"))
     lista = ordenes(args.nmap or "nmap", d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp)
     try:
         esc_tcp = leer_fichero_nmap(str(d.ruta_tcp)) if d.ruta_tcp.is_file() else None
     except ValueError:
         esc_tcp = None
     puertos = puertos_ssh_de(esc_tcp)
-    print(t("cli.commands_ssh"))
+    decir(t("cli.commands_ssh"))
     lista.append(orden_ssh(args.nmap or "nmap", d.ip, d.ruta_ssh, puertos or frozenset({22})))
     web_tls = _puertos_web_tls(esc_tcp)
-    print(t("cli.commands_tls"))
+    decir(t("cli.commands_tls"))
     lista.append(orden_tls(args.nmap or "nmap", d.ip, d.ruta_tls, web_tls or frozenset({443})))
     abiertos = _puertos_abiertos(esc_tcp)
-    print(t("cli.commands_banners"))
+    decir(t("cli.commands_banners"))
     lista.append(orden_banners(args.nmap or "nmap", d.ip, d.ruta_banners, abiertos or frozenset({22, 80})))
     for _, o, _ in lista:
         o = [x[:-4] if x.endswith(".tmp") else x for x in o]
         print(" ".join(f'"{x}"' if " " in x else x for x in o))
-    print(t("cli.commands_mqtt"))
-    print(t("cli.commands_http"))
+    decir(t("cli.commands_mqtt"))
+    decir(t("cli.commands_http"))
+    decir(t("cli.commands_vulners"))
+    _, o, _ = orden_vulners(args.nmap or "nmap", d.ip, d.ruta_vulners, puertos_vulners_de(esc_tcp) or frozenset({22}))
+    print(" ".join(f'"{x}"' if " " in x else x for x in [x[:-4] if x.endswith(".tmp") else x for x in o]))
     return 0
 
 
@@ -168,17 +174,17 @@ def _escanear_ssh(args, nmap: str, d, esc_tcp) -> int:
     d.ruta_ssh.unlink(missing_ok=True)  # un ssh.xml anterior sería de otra ejecución
     puertos = puertos_ssh_de(esc_tcp)
     if not puertos:
-        print(t("cli.ssh_not_detected"))
+        decir(t("cli.ssh_not_detected"))
         return 0
-    print("\n" + t("cli.scan_header", proto="SSH"))
+    seccion(t("cli.scan_header", proto="SSH"))
     _, orden, destino = orden_ssh(nmap, d.ip, d.ruta_ssh, puertos)
     ok, msg, esc = ejecutar_escaneo(orden, destino, "ssh", tiempo_maximo=args.timeout)
     if ok:
-        print(t("cli.saved", ruta=destino))
+        decir(t("cli.saved", ruta=destino))
         if esc is not None and not esc.host_arriba:
-            print(t("cli.host_down", proto="SSH"))
+            aviso(t("cli.host_down", proto="SSH"))
         return 0
-    print(t("cli.scan_error", proto="SSH", msg=msg))
+    decir(t("cli.scan_error", proto="SSH", msg=msg))
     return 1
 
 
@@ -191,17 +197,17 @@ def _escanear_tls(args, nmap: str, d, esc_tcp) -> int:
     d.ruta_tls.unlink(missing_ok=True)  # un tls.xml anterior sería de otra ejecución
     puertos = _puertos_web_tls(esc_tcp)
     if not puertos:
-        print(t("cli.tls_not_detected"))
+        decir(t("cli.tls_not_detected"))
         return 0
-    print("\n" + t("cli.scan_header", proto="TLS"))
+    seccion(t("cli.scan_header", proto="TLS"))
     _, orden, destino = orden_tls(nmap, d.ip, d.ruta_tls, puertos)
     ok, msg, esc = ejecutar_escaneo(orden, destino, "tls", tiempo_maximo=args.timeout)
     if ok:
-        print(t("cli.saved", ruta=destino))
+        decir(t("cli.saved", ruta=destino))
         if esc is not None and not esc.host_arriba:
-            print(t("cli.host_down", proto="TLS"))
+            aviso(t("cli.host_down", proto="TLS"))
         return 0
-    print(t("cli.scan_error", proto="TLS", msg=msg))
+    decir(t("cli.scan_error", proto="TLS", msg=msg))
     return 1
 
 
@@ -215,16 +221,46 @@ def _escanear_banners(args, nmap: str, d, esc_tcp) -> int:
     puertos = _puertos_abiertos(esc_tcp)
     if not puertos:
         return 0
-    print("\n" + t("cli.scan_header", proto="banners"))
+    seccion(t("cli.scan_header", proto="banners"))
     _, orden, destino = orden_banners(nmap, d.ip, d.ruta_banners, puertos)
     ok, msg, esc = ejecutar_escaneo(orden, destino, "banners", tiempo_maximo=args.timeout)
     if ok:
-        print(t("cli.saved", ruta=destino))
+        decir(t("cli.saved", ruta=destino))
         if esc is not None and not esc.host_arriba:
-            print(t("cli.host_down", proto="banners"))
+            aviso(t("cli.host_down", proto="banners"))
         return 0
-    print(t("cli.scan_error", proto="banners", msg=msg))
+    decir(t("cli.scan_error", proto="banners", msg=msg))
     return 1
+
+
+def _decidir_vulners(args) -> bool:
+    """La comparación en línea solo se hace si se pide con --vulners o si el usuario la acepta al preguntarle.
+    Con --yes y sin --vulners no se pregunta y no se hace."""
+    if not args.vulners and args.yes:
+        return False
+    aviso(t("cli.vulners_warning"))
+    if args.yes:
+        return True
+    pregunta = t("cli.confirm") if args.vulners else t("cli.ask_vulners")
+    return confirmar(pregunta)
+
+
+def _escanear_vulners(args, nmap: str, d, esc_tcp, usar: bool) -> None:
+    """Comparación opcional con vulners.com. Si falla, se avisa y se sigue: nunca impide el informe."""
+    d.ruta_vulners.unlink(missing_ok=True)  # un vulners.xml anterior sería de otra ejecución
+    if not usar:
+        return
+    puertos = puertos_vulners_de(esc_tcp)
+    if not puertos:
+        decir(t("cli.vulners_no_versions"))
+        return
+    seccion(t("cli.scan_header", proto="vulners"))
+    _, orden, destino = orden_vulners(nmap, d.ip, d.ruta_vulners, puertos)
+    ok, msg, _ = ejecutar_escaneo(orden, destino, "vulners", tiempo_maximo=args.timeout)
+    if ok:
+        decir(t("cli.saved", ruta=destino))
+    else:
+        aviso(t("cli.vulners_failed", msg=msg))
 
 
 def _sondear_mqtt(d, esc_tcp) -> None:
@@ -232,15 +268,15 @@ def _sondear_mqtt(d, esc_tcp) -> None:
     d.ruta_mqtt.unlink(missing_ok=True)  # un mqtt.json anterior sería de otra ejecución
     puertos = sondeo_mqtt.puertos_mqtt_de(esc_tcp)
     if not puertos:
-        print(t("cli.mqtt_not_detected"))
+        decir(t("cli.mqtt_not_detected"))
         return
-    print("\n" + t("cli.scan_header", proto="MQTT"))
+    seccion(t("cli.scan_header", proto="MQTT"))
     s = sondeo_mqtt.sondear(d.ip, puertos)
     for p in s.puertos:
-        print(t("cli.mqtt_port", puerto=p.numero, resultado=p.resultado,
+        decir(t("cli.mqtt_port", puerto=p.numero, resultado=p.resultado,
                 connack="-" if p.codigo_connack is None else p.codigo_connack, suscripcion=p.suscripcion or "-"))
     sondeo_mqtt.guardar(s, d.ruta_mqtt)
-    print(t("cli.saved", ruta=d.ruta_mqtt))
+    decir(t("cli.saved", ruta=d.ruta_mqtt))
 
 
 def _sondear_http(args, d, esc_tcp) -> None:
@@ -248,20 +284,20 @@ def _sondear_http(args, d, esc_tcp) -> None:
     d.ruta_http.unlink(missing_ok=True)  # un http.json anterior sería de otra ejecución
     puertos = sondeo_http.puertos_web_de(esc_tcp)
     if not puertos:
-        print(t("cli.http_not_detected"))
+        decir(t("cli.http_not_detected"))
         return
     cat = sondeo_http.cargar_catalogo_rutas(_catalogos(args))
     if cat is None:
-        print(t("cli.http_no_catalog"))
+        decir(t("cli.http_no_catalog"))
         return
-    print("\n" + t("cli.scan_header", proto="HTTP"))
+    seccion(t("cli.scan_header", proto="HTTP"))
     s = sondeo_http.sondear(d.ip, puertos, cat)
     for p in s.puertos:
         clases = [p.clase_de(r) for r in p.rutas if not (r.ruta in cat.portadas and p.clase_de(r) == "accesible")]
-        print(t("cli.http_port", puerto=p.numero, rutas=len(p.rutas), protegidas=clases.count("protegida"),
+        decir(t("cli.http_port", puerto=p.numero, rutas=len(p.rutas), protegidas=clases.count("protegida"),
                 accesibles=clases.count("accesible"), sin_respuesta=clases.count("sin_respuesta")))
     sondeo_http.guardar(s, d.ruta_http)
-    print(t("cli.saved", ruta=d.ruta_http))
+    decir(t("cli.saved", ruta=d.ruta_http))
 
 
 def _cmd_scan(args) -> int:
@@ -272,38 +308,40 @@ def _cmd_scan(args) -> int:
         return _error(ex)
     lista = ordenes(nmap, d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp, tcp=not args.udp_only, udp=not args.tcp_only)
     if not lista:
-        print(t("cli.nothing_to_scan"))
+        decir(t("cli.nothing_to_scan"))
         return 1
-    print(t("cli.device_line", id=d.id, nombre=d.nombre, ip=d.ip))
-    print(t("cli.will_run", protocolos=" / ".join(p.upper() for p, _, _ in lista)))
+    cabecera(t("cli.banner_scan", id=d.id), t("cli.device_detail", nombre=d.nombre, ip=d.ip))
+    plan = []
     if any(p == "tcp" for p, _, _ in lista):
-        print(t("cli.will_run_ssh"))
-        print(t("cli.will_run_tls"))
-        print(t("cli.will_run_banners"))
-        print(t("cli.will_run_mqtt"))
-        print(t("cli.will_run_http"))
-    print(t("cli.own_devices_only"))
+        plan += [t("cli.plan_tcp"), t("cli.will_run_ssh"), t("cli.will_run_tls"), t("cli.will_run_banners"),
+                 t("cli.will_run_mqtt"), t("cli.will_run_http")]
+    if any(p == "udp" for p, _, _ in lista):
+        plan.append(t("cli.plan_udp"))
+    lista_(t("cli.plan_header"), plan)
+    aviso(t("cli.own_devices_only"))
     if any(p == "udp" for p, _, _ in lista) and not es_administrador():
-        print(t("cli.udp_admin_warning"))
-    if not args.yes and input(t("cli.confirm")).strip().lower() not in RESPUESTAS_SI:
-        print(t("cli.cancelled"))
+        aviso(t("cli.udp_admin_warning"))
+    if not args.yes and not confirmar(t("cli.confirm")):
+        decir(t("cli.cancelled"))
         return 1
+    usar_vulners = _decidir_vulners(args) if any(p == "tcp" for p, _, _ in lista) else False
     fallos = 0
     for proto, orden, destino in lista:
-        print("\n" + t("cli.scan_header", proto=proto.upper()))
+        seccion(t("cli.scan_header", proto=proto.upper()))
         ok, msg, esc = ejecutar_escaneo(orden, destino, proto, tiempo_maximo=args.timeout)
         if ok:
-            print(t("cli.saved", ruta=destino))
+            decir(t("cli.saved", ruta=destino))
             if esc is not None and not esc.host_arriba:
-                print(t("cli.host_down", proto=proto.upper()))
+                aviso(t("cli.host_down", proto=proto.upper()))
             if proto == "tcp":
                 fallos += _escanear_ssh(args, nmap, d, esc)
                 fallos += _escanear_tls(args, nmap, d, esc)
                 fallos += _escanear_banners(args, nmap, d, esc)
                 _sondear_mqtt(d, esc)
                 _sondear_http(args, d, esc)
+                _escanear_vulners(args, nmap, d, esc, usar_vulners)
         else:
-            print(t("cli.scan_error", proto=proto.upper(), msg=msg))
+            decir(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1
     return 1 if fallos else 0
 
@@ -318,24 +356,28 @@ def _cmd_report(args) -> int:
                           equivalencias=cargar_equivalencias(_catalogos(args)))
         requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
-        print(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
+        decir(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
         return 1
     except (CatalogoInvalido, DispositivoInvalido, ValueError, OSError, nvd.ErrorNvd) as ex:
         return _error(ex)
     if ctx.tcp is not None:
         if ctx.vulns is None:
-            print(t("cli.vulns_missing", ruta=_ruta_nvd(args)))
+            aviso(t("cli.vulns_missing", ruta=_ruta_nvd(args)))
         elif not ctx.vulns.actualizada:
-            print(t("cli.vulns_old", fecha=ctx.vulns.fecha_base or "-", dias="-" if ctx.vulns.dias is None else ctx.vulns.dias,
+            aviso(t("cli.vulns_old", fecha=ctx.vulns.fecha_base or "-", dias="-" if ctx.vulns.dias is None else ctx.vulns.dias,
                     maximo=DIAS_MAX_BASE))
     inf = construir_informe(m, d, ctx, requisitos=requisitos)
     destino = Path(getattr(args, "output", None) or d.ruta)
     destino.mkdir(parents=True, exist_ok=True)
     (destino / "informe.json").write_text(json.dumps(inf, ensure_ascii=False, indent=2), encoding="utf-8")
     (destino / "informe.html").write_text(a_html(inf), encoding="utf-8")
-    print("\n" + t("cli.report_done", ruta=destino, n=inf["cobertura"]["evaluados"], total=inf["cobertura"]["total"]))
-    print("  " + ", ".join(f"{k}: {v}" for k, v in inf["resumen"].items() if v))
-    print("  " + t("cli.open_hint", ruta=destino / "informe.html"))
+    cabecera(t("cli.report_title"), t("cli.report_done", ruta=destino, n=inf["cobertura"]["evaluados"],
+                                       total=inf["cobertura"]["total"]))
+    for k, v in inf["resumen"].items():
+        if v:
+            decir(f"  {t('report.state.' + k):<32}{v:>4}")
+    print()
+    decir("  " + t("cli.open_hint", ruta=destino / "informe.html"))
     return 0
 
 
@@ -348,7 +390,7 @@ def _ruta_nvd(args) -> Path:
 def _cmd_analyze(args) -> int:
     rc = _cmd_scan(args)
     if rc != 0:
-        print("\n" + t("cli.no_report"))
+        aviso(t("cli.no_report"))
         return rc
     return _cmd_report(args)
 
@@ -359,7 +401,7 @@ def _cmd_new_device(args) -> int:
                               args.manufacturer, args.model, args.firmware)
     except (DispositivoInvalido, OSError) as ex:
         return _error(ex)
-    print(t("cli.device_created", ruta=d.ruta, aportaciones=d.ruta / "aportaciones.yaml"))
+    decir(t("cli.device_created", ruta=d.ruta, aportaciones=d.ruta / "aportaciones.yaml"))
     return 0
 
 
@@ -370,12 +412,12 @@ def _cmd_device(args) -> int:
         if accion == "list":
             lista, errores = listar_dispositivos(raiz)
             if not lista and not errores:
-                print(t("cli.device_list_empty"))
+                decir(t("cli.device_list_empty"))
             for d in lista:
                 detalle = " ".join(x for x in (d.fabricante, d.modelo) if x)
                 print(f"{d.id:<20} {d.ip:<16} {d.nombre}" + (f"  [{d.tipo}]" if d.tipo else "") + (f"  ({detalle})" if detalle else ""))
             for e in errores:
-                print(t("cli.device_list_skipped", msg=e))
+                decir(t("cli.device_list_skipped", msg=e))
             return 0
         ruta = _ruta_dispositivo(args.device)
         if accion == "show":
@@ -387,16 +429,16 @@ def _cmd_device(args) -> int:
             return 0
         if accion == "set":
             d, ip_cambiada = actualizar_dispositivo(ruta, args.campo, args.valor)
-            print(t("cli.device_updated", campo=args.campo, id=d.id, valor=args.valor))
+            decir(t("cli.device_updated", campo=args.campo, id=d.id, valor=args.valor))
             if ip_cambiada:
-                print(t("cli.device_ip_changed"))
+                decir(t("cli.device_ip_changed"))
             return 0
         d = cargar_dispositivo(ruta)  # remove
-        if not args.yes and input(t("cli.device_remove_confirm", ruta=d.ruta)).strip().lower() not in RESPUESTAS_SI:
-            print(t("cli.cancelled"))
+        if not args.yes and not confirmar(t("cli.device_remove_confirm", ruta=d.ruta)):
+            decir(t("cli.cancelled"))
             return 1
         eliminar_dispositivo(ruta)
-        print(t("cli.device_removed", id=d.id))
+        decir(t("cli.device_removed", id=d.id))
         return 0
     except (DispositivoInvalido, OSError) as ex:
         return _error(ex)
@@ -405,13 +447,13 @@ def _cmd_device(args) -> int:
 def _cmd_config(args) -> int:
     accion = args.accion or "list"
     if accion == "path":
-        print(t("cli.config_path", ruta=cfg.ruta_config()))
+        decir(t("cli.config_path", ruta=cfg.ruta_config()))
         return 0
     efectiva = cfg.cargar()
     if accion == "list":
         for k, c in cfg.CLAVES.items():
-            print(t("cli.config_list_line", clave=k, valor=efectiva[k], valores=", ".join(map(str, c.valores))))
-        print(t("cli.config_path", ruta=cfg.ruta_config()))
+            decir(t("cli.config_list_line", clave=k, valor=efectiva[k], valores=", ".join(map(str, c.valores))))
+        decir(t("cli.config_path", ruta=cfg.ruta_config()))
         return 0
     if args.clave not in cfg.CLAVES:
         return _error(t("cli.config_unknown_key", clave=args.clave, claves=", ".join(cfg.CLAVES)))
@@ -427,7 +469,7 @@ def _cmd_config(args) -> int:
         return _error(ex)
     if args.clave == "language":
         fijar_idioma(args.valor)
-    print(t("cli.config_set", clave=args.clave, valor=args.valor, ruta=ruta))
+    decir(t("cli.config_set", clave=args.clave, valor=args.valor, ruta=ruta))
     return 0
 
 
@@ -436,7 +478,7 @@ def _cmd_vulns(args) -> int:
     clave = os.environ.get("CRIBA_NVD_API_KEY") or None
     if (args.accion or "status") == "status":
         if not ruta.is_file():
-            print(t("vulns.none", ruta=ruta))
+            decir(t("vulns.none", ruta=ruta))
             return 0
         try:
             con = nvd.abrir_base(ruta, crear=False)
@@ -447,15 +489,16 @@ def _cmd_vulns(args) -> int:
             _mostrar_estado_vulns(ruta, est)
             if not args.check or est.ultima_actualizacion is None:
                 return 0
-            print(t("vulns.will_connect"))
-            if not args.yes and input(t("cli.confirm")).strip().lower() not in RESPUESTAS_SI:
-                print(t("cli.cancelled"))
+            cabecera(t("vulns.banner_check"))
+            aviso(t("vulns.will_connect"))
+            if not args.yes and not confirmar(t("cli.confirm")):
+                decir(t("cli.cancelled"))
                 return 1
             try:
                 n = nvd.novedades(con, abrir=nvd._abrir_url, dormir=nvd.time.sleep, clave_api=clave)
             except nvd.ErrorNvd as ex:
                 return _error(ex)
-            print(t("vulns.changes", n=n) if n else t("vulns.no_changes"))
+            decir(t("vulns.changes", n=n) if n else t("vulns.no_changes"))
             return 0
         finally:
             con.close()
@@ -466,28 +509,31 @@ def _cmd_vulns(args) -> int:
         return _error(ex)
     try:
         pausa = nvd.PAUSA_CON_CLAVE if clave else nvd.PAUSA_SIN_CLAVE
-        print(t("vulns.will_connect"))
+        cabecera(t("vulns.banner_update"))
+        aviso(t("vulns.will_connect"))
+        print()
         if est.ultima_actualizacion is not None:
-            print(t("vulns.will_incremental", fecha=est.ultima_actualizacion))
+            decir(t("vulns.will_incremental", fecha=est.ultima_actualizacion))
         elif est.descarga_a_medias:
-            print(t("vulns.will_resume", pausa=pausa))
+            decir(t("vulns.will_resume", pausa=pausa))
         else:
-            print(t("vulns.will_full", pausa=pausa))
+            decir(t("vulns.will_full", pausa=pausa))
         if clave:
-            print(t("vulns.api_key"))
-        if not args.yes and input(t("cli.confirm")).strip().lower() not in RESPUESTAS_SI:
-            print(t("cli.cancelled"))
+            decir(t("vulns.api_key"))
+        if not args.yes and not confirmar(t("cli.confirm")):
+            decir(t("cli.cancelled"))
             return 1
         try:
             res = nvd.actualizar(con, abrir=nvd._abrir_url, dormir=nvd.time.sleep, clave_api=clave,
-                                 progreso=lambda hechas, total: print(t("vulns.progress", hechas=hechas, total=total), flush=True))
+                                 progreso=lambda hechas, total: decir(t("vulns.progress", hechas=hechas, total=total), flush=True))
         except (nvd.ErrorNvd, sqlite3.Error) as ex:
-            print(t("vulns.interrupted", msg=ex))
+            aviso(t("vulns.interrupted", msg=ex))
             return 1
         except KeyboardInterrupt:
-            print(t("vulns.interrupted", msg="Ctrl+C"))
+            aviso(t("vulns.interrupted", msg="Ctrl+C"))
             return 1
-        print(t("vulns.done", fecha=res.hasta, n=res.vulnerabilidades, peticiones=res.peticiones))
+        print()
+        decir(t("vulns.done", fecha=res.hasta, n=res.vulnerabilidades, peticiones=res.peticiones))
         _mostrar_estado_vulns(ruta, nvd.estado(con))
         return 0
     finally:
@@ -495,14 +541,14 @@ def _cmd_vulns(args) -> int:
 
 
 def _mostrar_estado_vulns(ruta: Path, est) -> None:
-    print(t("vulns.path", ruta=ruta, tamano=round(ruta.stat().st_size / (1024 * 1024), 1)))
+    decir(t("vulns.path", ruta=ruta, tamano=round(ruta.stat().st_size / (1024 * 1024), 1)))
     if est.ultima_actualizacion is None:
-        print(t("vulns.no_date"))
+        decir(t("vulns.no_date"))
     else:
-        print(t("vulns.date", fecha=est.ultima_actualizacion, dias=est.dias(datetime.now(timezone.utc))))
-    print(t("vulns.counts", cves=est.total_cves, criterios=est.total_criterios))
+        decir(t("vulns.date", fecha=est.ultima_actualizacion, dias=est.dias(datetime.now(timezone.utc))))
+    decir(t("vulns.counts", cves=est.total_cves, criterios=est.total_criterios))
     if est.descarga_a_medias:
-        print(t("vulns.partial"))
+        decir(t("vulns.partial"))
 
 
 def _arrancar_idioma() -> None:
@@ -510,7 +556,7 @@ def _arrancar_idioma() -> None:
     try:
         fijar_idioma(cfg.cargar()["language"])
     except cfg.ConfigInvalida as ex:
-        print(t("cli.config_broken", msg=ex))
+        decir(t("cli.config_broken", msg=ex))
 
 
 def _construir_parser() -> argparse.ArgumentParser:
@@ -529,6 +575,7 @@ def _construir_parser() -> argparse.ArgumentParser:
             p.add_argument("--udp-only", action="store_true", help=t("opt.udp_only"))
             p.add_argument("--nmap", help=t("opt.nmap"))
             p.add_argument("--timeout", type=int, default=3600, help=t("opt.timeout"))
+            p.add_argument("--vulners", action="store_true", help=t("opt.vulners"))
 
     nuevo("help", "cmd.help")
     v = nuevo("validate", "cmd.validate")
@@ -544,6 +591,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--tls", help=t("opt.tls"))
     e.add_argument("--banners", help=t("opt.banners"))
     e.add_argument("--nvd", help=t("opt.db"))
+    e.add_argument("--vulners-xml", help=t("opt.vulners_xml"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")
@@ -615,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n" + t("cli.unknown_command"))
         return int(ex.code or 2)
     if not args.orden:
-        print(t("help.text"))
+        decir(t("help.text"))
         return 0
     return {
         "help": _cmd_help, "validate": _cmd_validate, "evaluate": _cmd_evaluate, "commands": _cmd_commands,
