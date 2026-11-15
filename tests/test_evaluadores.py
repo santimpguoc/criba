@@ -218,7 +218,7 @@ class CatalogosYCliTest(unittest.TestCase):
 
     def test_control_no_implementado(self):
         with self.assertRaises(NotImplementedError):
-            evaluar_control(M, "CRIBA-C08", ctx())
+            evaluar_control(M, "CRIBA-C13", ctx())
 
     def test_cli_evaluar(self):
         with tempfile.TemporaryDirectory() as d:

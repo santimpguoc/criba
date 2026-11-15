@@ -20,7 +20,7 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | Orden | Qué hace |
 |---|---|
 | `help` | Muestra la ayuda. Sin argumentos, `python -m criba` hace lo mismo. |
-| `new-device ID --ip IP --name N [--type T] [--manufacturer F] [--model M] [--firmware V] [--notes X]` | Registra un dispositivo en `dispositivos/ID/`. Solo acepta IP privadas. |
+| `new-device ID --ip IP --name N [--type T] [--manufacturer F] [--model M] [--firmware V] [--domain DOMINIO] [--notes X]` | Registra un dispositivo en `dispositivos/ID/`. Solo acepta IP privadas. `--domain` es el dominio del fabricante, para la comprobación de security.txt (C08). |
 | `device list [--root R]` | Lista los dispositivos registrados (las carpetas ilegibles se avisan, no paran la lista). |
 | `device show ID` | Muestra todos los campos de un dispositivo. |
 | `device set ID CAMPO VALOR` | Cambia `name`, `type`, `ip`, `manufacturer`, `model`, `firmware` o `notes`. El `id` no se cambia. Si cambia la IP avisa de que los escaneos guardados son de la IP anterior. |

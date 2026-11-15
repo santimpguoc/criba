@@ -208,6 +208,24 @@ cli.credentials_no_catalog:
 cli.credentials_port:
   es: "{puerto}/tcp ({servicio}): {estado}; pares probados: {probados}; aceptados: {aceptados}"
   en: "{puerto}/tcp ({servicio}): {estado}; pairs tried: {probados}; accepted: {aceptados}"
+opt.domain:
+  es: "Dominio del fabricante (para C08: búsqueda de security.txt)"
+  en: "Manufacturer domain (for C08: security.txt lookup)"
+opt.security_txt_json:
+  es: "security_txt.json de la comprobación de C08"
+  en: "security_txt.json of the C08 check"
+cli.plan_security_txt:
+  es: "security.txt del fabricante en {dominio} (C08; solo pide un fichero público, no envía nada del dispositivo)"
+  en: "manufacturer security.txt at {dominio} (C08; only requests a public file, sends nothing about the device)"
+cli.security_txt_result:
+  es: "{dominio}: {resultado}; contacto publicado: {contacto}"
+  en: "{dominio}: {resultado}; contact published: {contacto}"
+cli.yes:
+  es: "sí"
+  en: "yes"
+cli.no:
+  es: "no"
+  en: "no"
 opt.vulners:
   es: "Compara también C07 en línea con vulners.com (envía fabricante, producto y versión de cada servicio)"
   en: "Also compares C07 online with vulners.com (sends vendor, product and version of each service)"

@@ -2,7 +2,7 @@
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
 Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C04 (escaneo TLS, catálogo y acceso en
-claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C03 (prueba de credenciales por defecto), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
+claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C03 (prueba de credenciales por defecto), C08 (security.txt del fabricante), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -26,6 +26,7 @@ from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 from .tls import CatalogoTls, EscaneoTls
 from .vulners import EscaneoVulners
 from .credenciales import CatalogoCredenciales, EscaneoCredenciales, servicios_credenciales_de
+from .seguridad_txt import ResultadoSecurityTxt
 from .vulnerabilidades import DIAS_MAX_BASE, ConsultaVulns, cpe_con_version, servicios_de
 
 
@@ -50,6 +51,8 @@ class Contexto:
     vulners: EscaneoVulners | None = None
     credenciales: EscaneoCredenciales | None = None
     catalogo_credenciales: CatalogoCredenciales | None = None
+    dominio_fabricante: str = ""
+    security_txt: ResultadoSecurityTxt | None = None
 
 
 @dataclass(frozen=True)
@@ -333,6 +336,36 @@ def _c06(ctx: Contexto):
     ), ev
 
 
+def _c08(ctx: Contexto):
+    """Contacto de divulgación de vulnerabilidades (security.txt). Nunca demuestra cumplimiento: la política de
+    divulgación es documental. La ausencia de security.txt NO es incumplimiento (puede estar publicada en otra parte).
+    Con el dominio conocido y accesible, el resultado habitual es requiere_evidencia_documental; un security.txt con
+    contacto se registra como evidencia parcial. Sin dominio o sin acceso, sin_evidencia_suficiente."""
+    r = ctx.security_txt
+    conocido = bool(ctx.dominio_fabricante) or r is not None
+    responde = r is not None and r.resultado not in ("sin_respuesta", "error_conexion", "error_tls", "dominio_invalido")
+    pre = {"PRE-DOMINIO-CONOCIDO": conocido, "PRE-DOMINIO-RESPONDE": responde}
+    ev: dict[str, Any] = {"dominio": (r.dominio if r is not None else ctx.dominio_fabricante) or "no aportado"}
+    if r is None:
+        ev["security_txt"] = ("no comprobado (aporta el dominio del fabricante y ejecuta analyze, "
+                              "o adjunta la política de divulgación como evidencia documental)")
+    else:
+        ev["url_consultada"] = r.url or f"https://{r.dominio}/.well-known/security.txt"
+        ev["resultado_consulta"] = r.resultado
+        ev["security_txt_encontrado"] = r.encontrado
+        ev["contacto_publicado"] = r.tiene_contacto
+        if r.contactos:
+            ev["contactos"] = list(r.contactos)  # dato público del fabricante, no del dispositivo
+        if r.campos:
+            ev["campos_presentes"] = list(r.campos)
+        if r.expira:
+            ev["expira"] = r.expira
+        ev["fecha"] = r.fecha
+    ev["no_demuestra"] = ("que la política de divulgación exista, se aplique o se atienda; solo la presencia de un "
+                          "contacto en la ubicación convencional. La política publicada debe aportarse como documento.")
+    return Senales(precondiciones=pre, incumplimiento=False, evidencia_positiva=False), ev
+
+
 def _c03(ctx: Contexto):
     """Credenciales por defecto aceptadas. Nunca demuestra cumplimiento (prueba intrusiva, la matriz lo impide).
     No cumple si algún servicio acepta un par de la lista. Si no se ejecutó la prueba, o todos los servicios rechazan,
@@ -552,6 +585,7 @@ EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C05": _c05,
     "CRIBA-C06": _c06,
     "CRIBA-C03": _c03,
+    "CRIBA-C08": _c08,
     "CRIBA-C07": _c07,
     "CRIBA-C09": _c09,
     "CRIBA-C10": _c10,

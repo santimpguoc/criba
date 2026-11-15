@@ -33,6 +33,8 @@ from .evaluadores import Contexto
 from .banners import CatalogoPatrones, leer_fichero_banners
 from .mqtt import leer_fichero_mqtt
 from .credenciales import CatalogoCredenciales, leer_fichero_credenciales
+from .seguridad_txt import leer_fichero_security_txt
+from .seguridad_txt import leer_fichero_security_txt
 from .vulnerabilidades import consultar_fichero
 from .vulners import leer_fichero_vulners
 from .rutas import CatalogoRutas, leer_fichero_http
@@ -44,7 +46,7 @@ RE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 # Campo de la línea de órdenes (inglés) -> clave en dispositivo.yaml. El id no se puede cambiar.
 CAMPOS_EDITABLES = {
     "name": "nombre", "type": "tipo", "ip": "ip", "manufacturer": "fabricante",
-    "model": "modelo", "firmware": "firmware", "notes": "notas",
+    "model": "modelo", "firmware": "firmware", "notes": "notas", "domain": "dominio",
 }
 
 class DispositivoInvalido(ValueError):
@@ -62,6 +64,7 @@ class Dispositivo:
     fabricante: str = ""
     modelo: str = ""
     firmware: str = ""
+    dominio: str = ""  # dominio del fabricante, para C08 (security.txt)
 
     @property
     def ruta_tcp(self) -> Path:
@@ -99,6 +102,10 @@ class Dispositivo:
     def ruta_http(self) -> Path:
         return self.ruta / "http.json"
 
+    @property
+    def ruta_security_txt(self) -> Path:
+        return self.ruta / "security_txt.json"
+
 
 def validar_ip_privada(ip: str) -> str:
     try:
@@ -113,7 +120,7 @@ def validar_ip_privada(ip: str) -> str:
 def _guardar(d: Dispositivo) -> None:
     meta = {
         "id": d.id, "nombre": d.nombre, "ip": d.ip, "tipo": d.tipo, "fabricante": d.fabricante,
-        "modelo": d.modelo, "firmware": d.firmware, "notas": d.notas,
+        "modelo": d.modelo, "firmware": d.firmware, "dominio": d.dominio, "notas": d.notas,
     }
     f = d.ruta / "dispositivo.yaml"
     tmp = f.with_name(f.name + ".tmp")
@@ -122,7 +129,7 @@ def _guardar(d: Dispositivo) -> None:
 
 
 def crear_dispositivo(raiz: str | Path, id_: str, ip: str, nombre: str, tipo: str = "", notas: str = "",
-                      fabricante: str = "", modelo: str = "", firmware: str = "") -> Dispositivo:
+                      fabricante: str = "", modelo: str = "", firmware: str = "", dominio: str = "") -> Dispositivo:
     if not RE_ID.match(id_):
         raise DispositivoInvalido(t("dev.bad_id"))
     ip = validar_ip_privada(ip)
@@ -130,7 +137,7 @@ def crear_dispositivo(raiz: str | Path, id_: str, ip: str, nombre: str, tipo: st
     if ruta.exists():
         raise DispositivoInvalido(t("dev.exists", ruta=ruta))
     ruta.mkdir(parents=True)
-    d = Dispositivo(id_, nombre, ip, tipo, notas, ruta, fabricante, modelo, firmware)
+    d = Dispositivo(id_, nombre, ip, tipo, notas, ruta, fabricante, modelo, firmware, dominio)
     _guardar(d)
     (ruta / "aportaciones.yaml").write_text(t("dev.template"), encoding="utf-8")
     return d
@@ -193,6 +200,7 @@ def cargar_dispositivo(ruta: str | Path) -> Dispositivo:
         fabricante=str(raw.get("fabricante", "")),
         modelo=str(raw.get("modelo", "")),
         firmware=str(raw.get("firmware", "")),
+        dominio=str(raw.get("dominio", "")),
     )
 
 
@@ -233,5 +241,7 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         vulners=leer_fichero_vulners(dispositivo.ruta_vulners) if dispositivo.ruta_vulners.is_file() else None,
         credenciales=leer_fichero_credenciales(dispositivo.ruta_credenciales) if dispositivo.ruta_credenciales.is_file() else None,
         catalogo_credenciales=catalogo_credenciales,
+        dominio_fabricante=dispositivo.dominio,
+        security_txt=leer_fichero_security_txt(dispositivo.ruta_security_txt) if dispositivo.ruta_security_txt.is_file() else None,
         vulns=consultar_fichero(nvd_ruta, tcp, equivalencias or {}, ahora) if nvd_ruta is not None and tcp is not None else None,
     )

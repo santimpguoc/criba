@@ -29,6 +29,7 @@ from .escaneo import leer_fichero_nmap
 from .banners import cargar_catalogo_patrones, leer_fichero_banners
 from . import mqtt as sondeo_mqtt
 from . import credenciales as cred
+from . import seguridad_txt as segtxt
 from . import nvd
 from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
@@ -113,6 +114,8 @@ def _cmd_evaluate(args) -> int:
             vulns=consultar_fichero(args.nvd, tcp, cargar_equivalencias(_catalogos(args))) if args.nvd and tcp else None,
             credenciales=cred.leer_fichero_credenciales(args.credentials_json) if args.credentials_json else None,
             catalogo_credenciales=cred.cargar_catalogo_credenciales(_catalogos(args)),
+            dominio_fabricante=args.domain or "",
+            security_txt=segtxt.leer_fichero_security_txt(args.security_txt) if args.security_txt else None,
         )
     except MatrizInvalida as ex:
         decir(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -351,6 +354,8 @@ def _cmd_scan(args) -> int:
                  t("cli.will_run_mqtt"), t("cli.will_run_http")]
     if any(p == "udp" for p, _, _ in lista):
         plan.append(t("cli.plan_udp"))
+    if d.dominio:
+        plan.append(t("cli.plan_security_txt", dominio=d.dominio))
     lista_(t("cli.plan_header"), plan)
     aviso(t("cli.own_devices_only"))
     if any(p == "udp" for p, _, _ in lista) and not es_administrador():
@@ -380,7 +385,21 @@ def _cmd_scan(args) -> int:
         else:
             decir(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1
+    _comprobar_security_txt(d)
     return 1 if fallos else 0
+
+
+def _comprobar_security_txt(d) -> None:
+    """C08: busca el security.txt del dominio del fabricante (si se registró uno). No envía nada del dispositivo."""
+    d.ruta_security_txt.unlink(missing_ok=True)  # un resultado anterior sería de otra ejecución o de otro dominio
+    if not d.dominio:
+        return
+    seccion(t("cli.scan_header", proto="security.txt"))
+    r = segtxt.comprobar(d.dominio)
+    decir(t("cli.security_txt_result", dominio=r.dominio, resultado=r.resultado,
+            contacto=t("cli.yes") if r.tiene_contacto else t("cli.no")))
+    segtxt.guardar(r, d.ruta_security_txt)
+    decir(t("cli.saved", ruta=d.ruta_security_txt))
 
 
 def _cmd_report(args) -> int:
@@ -436,7 +455,7 @@ def _cmd_analyze(args) -> int:
 def _cmd_new_device(args) -> int:
     try:
         d = crear_dispositivo(args.root, args.id, args.ip, args.name, args.type, args.notes,
-                              args.manufacturer, args.model, args.firmware)
+                              args.manufacturer, args.model, args.firmware, args.domain)
     except (DispositivoInvalido, OSError) as ex:
         return _error(ex)
     decir(t("cli.device_created", ruta=d.ruta, aportaciones=d.ruta / "aportaciones.yaml"))
@@ -461,7 +480,8 @@ def _cmd_device(args) -> int:
         if accion == "show":
             d = cargar_dispositivo(ruta)
             filas = [("id", d.id), ("name", d.nombre), ("ip", d.ip), ("type", d.tipo), ("manufacturer", d.fabricante),
-                     ("model", d.modelo), ("firmware", d.firmware), ("notes", d.notas), ("folder", str(d.ruta))]
+                     ("model", d.modelo), ("firmware", d.firmware), ("domain", d.dominio),
+                     ("notes", d.notas), ("folder", str(d.ruta))]
             for k, v in filas:
                 print(f"{t('dev.field.' + k) + ':':<14} {v}")
             return 0
@@ -632,6 +652,8 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--nvd", help=t("opt.db"))
     e.add_argument("--vulners-xml", help=t("opt.vulners_xml"))
     e.add_argument("--credentials-json", help=t("opt.credentials_json"))
+    e.add_argument("--security-txt", help=t("opt.security_txt_json"))
+    e.add_argument("--domain", default="", help=t("opt.domain"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")
@@ -658,6 +680,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     n.add_argument("--manufacturer", default="", help=t("opt.manufacturer"))
     n.add_argument("--model", default="", help=t("opt.model"))
     n.add_argument("--firmware", default="", help=t("opt.firmware"))
+    n.add_argument("--domain", default="", help=t("opt.domain"))
     n.add_argument("--notes", default="", help=t("opt.notes"))
 
     dv = nuevo("device", "cmd.device")
