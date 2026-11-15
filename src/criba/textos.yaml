@@ -32,6 +32,7 @@ help.text:
       commands ID           Muestra las órdenes de Nmap equivalentes, sin ejecutarlas.
       evaluate              Evaluación rápida de controles sobre XML de Nmap (uso avanzado).
       validate MATRIZ       Comprueba que un fichero de matriz es correcto.
+      vulns status|update   Copia local de la base de vulnerabilidades NVD: fecha, estado y descarga.
       config                Consulta o cambia la configuración (por ejemplo, el idioma).
 
     OPCIONES COMUNES
@@ -76,6 +77,7 @@ help.text:
       commands ID           Prints the equivalent Nmap commands without running them.
       evaluate              Quick control evaluation from Nmap XML (advanced use).
       validate MATRIX       Checks that a matrix file is correct.
+      vulns status|update   Local copy of the NVD vulnerability database: date, state and download.
       config                Shows or changes the settings (for example, the language).
 
     COMMON OPTIONS
@@ -316,6 +318,69 @@ cmd.report:
 cmd.new_device:
   es: "Registra un dispositivo"
   en: "Registers a device"
+cmd.vulns:
+  es: "Copia local de la base de vulnerabilidades NVD"
+  en: "Local copy of the NVD vulnerability database"
+cmd.vulns_status:
+  es: "Muestra la fecha y el estado de la copia local"
+  en: "Shows the date and state of the local copy"
+cmd.vulns_update:
+  es: "Descarga o actualiza la copia local desde la NVD"
+  en: "Downloads or updates the local copy from the NVD"
+opt.db:
+  es: "Fichero de la base local (por defecto, vulnerabilidades/nvd.sqlite)"
+  en: "Local database file (default: vulnerabilidades/nvd.sqlite)"
+opt.check:
+  es: "Pregunta a la NVD cuántas entradas han cambiado desde la última actualización"
+  en: "Asks the NVD how many entries have changed since the last update"
+vulns.none:
+  es: "No hay copia local de la NVD en {ruta}. Descárgala con: python -m criba vulns update"
+  en: "There is no local copy of the NVD at {ruta}. Download it with: python -m criba vulns update"
+vulns.path:
+  es: "Base local: {ruta} ({tamano} MB)"
+  en: "Local database: {ruta} ({tamano} MB)"
+vulns.date:
+  es: "Última actualización: {fecha} (hace {dias} días)"
+  en: "Last update: {fecha} ({dias} days ago)"
+vulns.no_date:
+  es: "Última actualización: ninguna completa todavía"
+  en: "Last update: none completed yet"
+vulns.counts:
+  es: "Contenido: {cves} vulnerabilidades, {criterios} criterios de producto afectado"
+  en: "Contents: {cves} vulnerabilities, {criterios} affected-product criteria"
+vulns.partial:
+  es: "Hay una descarga completa a medias. Reanúdala con: python -m criba vulns update"
+  en: "A full download is unfinished. Resume it with: python -m criba vulns update"
+vulns.will_connect:
+  es: "CRIBA se conectará a services.nvd.nist.gov (NIST, EE. UU.). No envía ningún dato de tus dispositivos: solo pide el catálogo."
+  en: "CRIBA will connect to services.nvd.nist.gov (NIST, USA). It sends no data about your devices: it only requests the catalogue."
+vulns.will_full:
+  es: "Primera descarga: toda la NVD, unas 200 peticiones con {pausa} s de pausa entre ellas. Puede tardar bastantes minutos y se puede reanudar si se corta."
+  en: "First download: the whole NVD, about 200 requests with a {pausa} s pause between them. It can take quite a few minutes and can be resumed if interrupted."
+vulns.will_resume:
+  es: "Se reanudará la descarga completa que quedó a medias ({pausa} s de pausa entre peticiones)."
+  en: "The unfinished full download will be resumed ({pausa} s pause between requests)."
+vulns.will_incremental:
+  es: "Se descargará solo lo añadido o modificado desde {fecha}."
+  en: "Only what was added or modified since {fecha} will be downloaded."
+vulns.api_key:
+  es: "Se usará la clave de API de la variable CRIBA_NVD_API_KEY."
+  en: "The API key in the CRIBA_NVD_API_KEY variable will be used."
+vulns.progress:
+  es: "  {hechas} de {total}"
+  en: "  {hechas} of {total}"
+vulns.done:
+  es: "Copia local al día hasta {fecha}: {n} entradas guardadas en {peticiones} peticiones."
+  en: "Local copy up to date as of {fecha}: {n} entries stored in {peticiones} requests."
+vulns.interrupted:
+  es: "Descarga interrumpida ({msg}). Lo descargado se conserva; vuelve a lanzar la orden para continuar."
+  en: "Download interrupted ({msg}). What was downloaded is kept; run the command again to continue."
+vulns.changes:
+  es: "La NVD tiene {n} entradas nuevas o modificadas desde tu última actualización."
+  en: "The NVD has {n} new or modified entries since your last update."
+vulns.no_changes:
+  es: "La copia local está al día."
+  en: "The local copy is up to date."
 cmd.config:
   es: "Consulta o cambia la configuración"
   en: "Shows or changes the settings"

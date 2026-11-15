@@ -48,6 +48,7 @@ class Servidor:
             do_GET = do_POST = do_HEAD = responder
 
         self.srv = HTTPServer(("127.0.0.1", 0), M)
+        self.srv.handle_error = lambda *a: None  # sin trazas cuando un cliente corta la conexión a propósito
         self.puerto = self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 

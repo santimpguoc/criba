@@ -13,7 +13,7 @@ from criba.i18n import IDIOMAS, fijar_idioma, idioma_actual, t, textos
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "criba"
 MARCADOR = re.compile(r"\{(\w+)\}")
-COMANDOS = ("help", "validate", "evaluate", "commands", "scan", "analyze", "report", "new-device", "device", "config")
+COMANDOS = ("help", "validate", "evaluate", "commands", "scan", "analyze", "report", "new-device", "device", "vulns", "config")
 
 
 def codigo_fuente() -> str:

@@ -31,6 +31,8 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `commands ID` | Muestra los comandos de Nmap equivalentes (TCP, UDP, SSH, TLS y banners), sin ejecutarlos. |
 | `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`, `--tls`, `--banners`, `--mqtt`, `--http`), salida JSON (uso avanzado). |
 | `validate MATRIZ` | Comprueba que un fichero de matriz es correcto. |
+| `vulns status [--check]` | Muestra la fecha, el tamaño y el contenido de la copia local de la NVD (`vulnerabilidades/nvd.sqlite`). Con `--check` pregunta a la NVD, tras confirmar, cuántas entradas han cambiado desde entonces. |
+| `vulns update [--yes]` | Descarga la NVD (la primera vez, entera y reanudable) o solo lo modificado desde la última actualización. Pide confirmación. Con la variable `CRIBA_NVD_API_KEY` usa una clave de API de la NVD y va más rápido. |
 | `config [list\|get\|set\|path]` | Consulta o cambia la configuración (ver abajo). |
 
 `ID` puede ser el identificador (`camara-01`) o la ruta de la carpeta (`dispositivos\camara-01`).
@@ -44,6 +46,12 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `--nmap RUTA` | Ruta a `nmap.exe` si CRIBA no lo encuentra (busca en el PATH y en `C:\Program Files (x86)\Nmap`). |
 | `--timeout SEGUNDOS` | Tiempo máximo por escaneo (3600 por defecto). |
 | `--matrix`, `--catalogs` | Otra matriz u otra carpeta de catálogos (por defecto, las del proyecto). |
+
+## Copia local de la NVD
+
+`vulns update` es la única orden que sale a Internet: se conecta a `services.nvd.nist.gov` (NIST) por HTTPS. No envía
+ningún dato de los dispositivos; solo pide el catálogo, por páginas y por fechas. El análisis de un dispositivo usa la
+copia local y no necesita red. La carpeta `vulnerabilidades/` no se sube al repositorio.
 
 ## Idioma y configuración
 

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sqlite3
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import config as cfg
@@ -23,6 +26,7 @@ from .ejecucion import (
 from .escaneo import leer_fichero_nmap
 from .banners import cargar_catalogo_patrones, leer_fichero_banners
 from . import mqtt as sondeo_mqtt
+from . import nvd
 from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
 from .tls import cargar_catalogo_tls, leer_fichero_tls
@@ -411,6 +415,80 @@ def _cmd_config(args) -> int:
     return 0
 
 
+def _cmd_vulns(args) -> int:
+    ruta = Path(args.db or "vulnerabilidades/nvd.sqlite")
+    clave = os.environ.get("CRIBA_NVD_API_KEY") or None
+    if (args.accion or "status") == "status":
+        if not ruta.is_file():
+            print(t("vulns.none", ruta=ruta))
+            return 0
+        try:
+            con = nvd.abrir_base(ruta, crear=False)
+            est = nvd.estado(con)
+        except (nvd.ErrorNvd, sqlite3.Error) as ex:
+            return _error(ex)
+        try:
+            _mostrar_estado_vulns(ruta, est)
+            if not args.check or est.ultima_actualizacion is None:
+                return 0
+            print(t("vulns.will_connect"))
+            if not args.yes and input(t("cli.confirm")).strip().lower() not in RESPUESTAS_SI:
+                print(t("cli.cancelled"))
+                return 1
+            try:
+                n = nvd.novedades(con, abrir=nvd._abrir_url, dormir=nvd.time.sleep, clave_api=clave)
+            except nvd.ErrorNvd as ex:
+                return _error(ex)
+            print(t("vulns.changes", n=n) if n else t("vulns.no_changes"))
+            return 0
+        finally:
+            con.close()
+    try:
+        con = nvd.abrir_base(ruta)
+        est = nvd.estado(con)
+    except (nvd.ErrorNvd, sqlite3.Error, OSError) as ex:
+        return _error(ex)
+    try:
+        pausa = nvd.PAUSA_CON_CLAVE if clave else nvd.PAUSA_SIN_CLAVE
+        print(t("vulns.will_connect"))
+        if est.ultima_actualizacion is not None:
+            print(t("vulns.will_incremental", fecha=est.ultima_actualizacion))
+        elif est.descarga_a_medias:
+            print(t("vulns.will_resume", pausa=pausa))
+        else:
+            print(t("vulns.will_full", pausa=pausa))
+        if clave:
+            print(t("vulns.api_key"))
+        if not args.yes and input(t("cli.confirm")).strip().lower() not in RESPUESTAS_SI:
+            print(t("cli.cancelled"))
+            return 1
+        try:
+            res = nvd.actualizar(con, abrir=nvd._abrir_url, dormir=nvd.time.sleep, clave_api=clave,
+                                 progreso=lambda hechas, total: print(t("vulns.progress", hechas=hechas, total=total), flush=True))
+        except (nvd.ErrorNvd, sqlite3.Error) as ex:
+            print(t("vulns.interrupted", msg=ex))
+            return 1
+        except KeyboardInterrupt:
+            print(t("vulns.interrupted", msg="Ctrl+C"))
+            return 1
+        print(t("vulns.done", fecha=res.hasta, n=res.vulnerabilidades, peticiones=res.peticiones))
+        _mostrar_estado_vulns(ruta, nvd.estado(con))
+        return 0
+    finally:
+        con.close()
+
+
+def _mostrar_estado_vulns(ruta: Path, est) -> None:
+    print(t("vulns.path", ruta=ruta, tamano=round(ruta.stat().st_size / (1024 * 1024), 1)))
+    if est.ultima_actualizacion is None:
+        print(t("vulns.no_date"))
+    else:
+        print(t("vulns.date", fecha=est.ultima_actualizacion, dias=est.dias(datetime.now(timezone.utc))))
+    print(t("vulns.counts", cves=est.total_cves, criterios=est.total_criterios))
+    if est.descarga_a_medias:
+        print(t("vulns.partial"))
+
+
 def _arrancar_idioma() -> None:
     """Fija el idioma desde la configuración. Una configuración rota no impide usar la herramienta."""
     try:
@@ -490,6 +568,16 @@ def _construir_parser() -> argparse.ArgumentParser:
     dr.add_argument("device")
     dr.add_argument("--yes", action="store_true", help=t("opt.yes"))
 
+    vu = nuevo("vulns", "cmd.vulns")
+    vus = vu.add_subparsers(dest="accion")
+    for nombre, clave_texto in (("status", "cmd.vulns_status"), ("update", "cmd.vulns_update")):
+        p = vus.add_parser(nombre, help=t(clave_texto))
+        p.add_argument("--db", help=t("opt.db"))
+        p.add_argument("--yes", action="store_true", help=t("opt.yes"))
+        if nombre == "status":
+            p.add_argument("--check", action="store_true", help=t("opt.check"))
+    vu.set_defaults(db=None, yes=False, check=False)
+
     k = nuevo("config", "cmd.config")
     ks = k.add_subparsers(dest="accion")
     ks.add_parser("list", help=t("cmd.config_list"))
@@ -515,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
     return {
         "help": _cmd_help, "validate": _cmd_validate, "evaluate": _cmd_evaluate, "commands": _cmd_commands,
         "scan": _cmd_scan, "analyze": _cmd_analyze, "report": _cmd_report, "new-device": _cmd_new_device,
-        "config": _cmd_config, "device": _cmd_device,
+        "config": _cmd_config, "device": _cmd_device, "vulns": _cmd_vulns,
     }[args.orden](args)
 
 
