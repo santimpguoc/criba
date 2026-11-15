@@ -29,7 +29,7 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos y aportaciones). No toca la red. |
 | `analyze ID` | `scan` y luego `report`. Si el escaneo falla, no genera informe. |
 | `commands ID` | Muestra los comandos de Nmap equivalentes (TCP, UDP, SSH, TLS y banners), sin ejecutarlos. |
-| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`, `--tls`, `--banners`, `--mqtt`, `--http`, `--nvd`, `--vulners-xml`), salida JSON (uso avanzado). |
+| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`, `--tls`, `--banners`, `--mqtt`, `--http`, `--nvd`, `--vulners-xml`, `--credentials-json`), salida JSON (uso avanzado). |
 | `validate MATRIZ` | Comprueba que un fichero de matriz es correcto. |
 | `vulns status [--check]` | Muestra la fecha, el tamaño y el contenido de la copia local de la NVD (`vulnerabilidades/nvd.sqlite`). Con `--check` pregunta a la NVD, tras confirmar, cuántas entradas han cambiado desde entonces. |
 | `vulns update [--yes]` | Descarga la NVD (la primera vez, entera y reanudable) o solo lo modificado desde la última actualización. Pide confirmación. Con la variable `CRIBA_NVD_API_KEY` usa una clave de API de la NVD y va más rápido. |
@@ -57,6 +57,12 @@ copia local y no necesita red. La carpeta `vulnerabilidades/` no se sube al repo
 servicio (por ejemplo `cpe:/a:openbsd:openssh:9.6p1`), traduce el fabricante con
 `catalogos/vulnerabilidades/equivalencias_cpe.yaml` y busca las vulnerabilidades cuyo rango de versiones lo incluye.
 Avisa si no hay copia o si tiene más de 7 días.
+
+Prueba intrusiva de credenciales por defecto (C03): `analyze --credentials` intenta iniciar sesión de verdad en SSH y
+FTP con la lista corta de `catalogos/credenciales/pares_comunes.yaml`, un intento por par y con pausa (motor: scripts
+ssh-brute y ftp-brute de Nmap, limitados con brute.mode=creds). Pide su propia confirmación y avisa de que es intrusiva;
+nunca se ejecuta por defecto ni con `--yes` solo. El resultado (`credenciales.json`) no sale del dispositivo (no se sube).
+Nunca da `cumple`: `no_cumple` si acepta algún par, y `sin_evidencia` si los rechaza todos, bloquea o no responde.
 
 Comparación opcional en línea: `analyze --vulners` (o responder «s» cuando `analyze` lo pregunta) lanza además el
 script `vulners` de Nmap, que envía a vulners.com el fabricante, el producto y la versión de cada servicio identificado.

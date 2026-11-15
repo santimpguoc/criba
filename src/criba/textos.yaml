@@ -190,6 +190,24 @@ cli.vulns_missing:
 cli.vulns_old:
   es: "Aviso: la copia local de la NVD es del {fecha} (hace {dias} días; se admiten {maximo}). Actualízala con: python -m criba vulns update"
   en: "Warning: the local copy of the NVD is from {fecha} ({dias} days ago; {maximo} are allowed). Update it with: python -m criba vulns update"
+opt.credentials:
+  es: "Prueba intrusiva de credenciales por defecto (C03): intenta iniciar sesión con una lista corta de pares conocidos"
+  en: "Intrusive default-credentials test (C03): tries to log in with a short list of well-known pairs"
+opt.credentials_json:
+  es: "credenciales.json de la prueba de credenciales por defecto (C03)"
+  en: "credenciales.json of the default-credentials test (C03)"
+cli.credentials_warning:
+  es: "Prueba INTRUSIVA de credenciales por defecto (C03).\nCRIBA intentará iniciar sesión de verdad en SSH y FTP con una lista corta de pares usuario/contraseña muy conocidos, un intento por par y con pausa. Puede quedar registrado en el dispositivo y disparar bloqueos de cuenta.\nÚsala solo en dispositivos propios de pruebas y con autorización."
+  en: "INTRUSIVE default-credentials test (C03).\nCRIBA will actually try to log in to SSH and FTP with a short list of well-known user/password pairs, one attempt per pair and with a pause. It may be logged on the device and trigger account lockouts.\nUse it only on your own test devices and with authorisation."
+cli.credentials_no_services:
+  es: "No hay servicios con autenticación conocida (SSH o FTP): no se prueba C03."
+  en: "There are no services with known authentication (SSH or FTP): C03 is not tested."
+cli.credentials_no_catalog:
+  es: "Falta la lista de credenciales (catalogos/credenciales/pares_comunes.yaml): no se prueba C03."
+  en: "The credentials list is missing (catalogos/credenciales/pares_comunes.yaml): C03 is not tested."
+cli.credentials_port:
+  es: "{puerto}/tcp ({servicio}): {estado}; pares probados: {probados}; aceptados: {aceptados}"
+  en: "{puerto}/tcp ({servicio}): {estado}; pairs tried: {probados}; accepted: {aceptados}"
 opt.vulners:
   es: "Compara también C07 en línea con vulners.com (envía fabricante, producto y versión de cada servicio)"
   en: "Also compares C07 online with vulners.com (sends vendor, product and version of each service)"

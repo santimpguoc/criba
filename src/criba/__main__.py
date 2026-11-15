@@ -28,6 +28,7 @@ from .ejecucion import (
 from .escaneo import leer_fichero_nmap
 from .banners import cargar_catalogo_patrones, leer_fichero_banners
 from . import mqtt as sondeo_mqtt
+from . import credenciales as cred
 from . import nvd
 from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
@@ -110,6 +111,8 @@ def _cmd_evaluate(args) -> int:
             patrones=cargar_catalogo_patrones(_catalogos(args)),
             vulners=leer_fichero_vulners(args.vulners_xml) if args.vulners_xml else None,
             vulns=consultar_fichero(args.nvd, tcp, cargar_equivalencias(_catalogos(args))) if args.nvd and tcp else None,
+            credenciales=cred.leer_fichero_credenciales(args.credentials_json) if args.credentials_json else None,
+            catalogo_credenciales=cred.cargar_catalogo_credenciales(_catalogos(args)),
         )
     except MatrizInvalida as ex:
         decir(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -263,6 +266,37 @@ def _escanear_vulners(args, nmap: str, d, esc_tcp, usar: bool) -> None:
         aviso(t("cli.vulners_failed", msg=msg))
 
 
+def _decidir_credenciales(args) -> bool:
+    """C03 es intrusivo: solo se ejecuta con --credentials y confirmación. Con --yes y sin --credentials, no se hace."""
+    if not args.credentials:
+        return False
+    aviso(t("cli.credentials_warning"))
+    return bool(args.yes) or confirmar(t("cli.confirm"))
+
+
+def _probar_credenciales(args, nmap: str, d, esc_tcp, usar: bool) -> None:
+    """Prueba intrusiva de credenciales por defecto (C03). Si falla, se avisa y se sigue: nunca impide el informe."""
+    d.ruta_credenciales.unlink(missing_ok=True)  # un credenciales.json anterior sería de otra ejecución
+    if not usar:
+        return
+    servicios = cred.servicios_credenciales_de(esc_tcp)
+    if not servicios:
+        decir(t("cli.credentials_no_services"))
+        return
+    cat = cred.cargar_catalogo_credenciales(_catalogos(args))
+    if cat is None:
+        decir(t("cli.credentials_no_catalog"))
+        return
+    seccion(t("cli.scan_header", proto="credenciales"))
+    motor = cred.MotorNmap(nmap, tiempo_maximo=args.timeout)
+    e = motor.probar(d.ip, servicios, cat)
+    for s in e.servicios:
+        decir(t("cli.credentials_port", puerto=s.numero, servicio=s.servicio, estado=s.resultado,
+                aceptados=len(s.aceptados), probados=s.pares_probados))
+    cred.guardar(e, d.ruta_credenciales)
+    decir(t("cli.saved", ruta=d.ruta_credenciales))
+
+
 def _sondear_mqtt(d, esc_tcp) -> None:
     """Si el TCP encontró MQTT, prueba la conexión anónima. Un puerto sin respuesta queda anotado, no es un fallo."""
     d.ruta_mqtt.unlink(missing_ok=True)  # un mqtt.json anterior sería de otra ejecución
@@ -324,7 +358,9 @@ def _cmd_scan(args) -> int:
     if not args.yes and not confirmar(t("cli.confirm")):
         decir(t("cli.cancelled"))
         return 1
-    usar_vulners = _decidir_vulners(args) if any(p == "tcp" for p, _, _ in lista) else False
+    hay_tcp = any(p == "tcp" for p, _, _ in lista)
+    usar_vulners = _decidir_vulners(args) if hay_tcp else False
+    usar_credenciales = _decidir_credenciales(args) if hay_tcp else False
     fallos = 0
     for proto, orden, destino in lista:
         seccion(t("cli.scan_header", proto=proto.upper()))
@@ -340,6 +376,7 @@ def _cmd_scan(args) -> int:
                 _sondear_mqtt(d, esc)
                 _sondear_http(args, d, esc)
                 _escanear_vulners(args, nmap, d, esc, usar_vulners)
+                _probar_credenciales(args, nmap, d, esc, usar_credenciales)
         else:
             decir(t("cli.scan_error", proto=proto.upper(), msg=msg))
             fallos += 1
@@ -353,7 +390,8 @@ def _cmd_report(args) -> int:
         ctx = contexto_de(d, cargar_catalogos(_catalogos(args)), cargar_catalogo_ssh(_catalogos(args)),
                           sondeo_http.cargar_catalogo_rutas(_catalogos(args)), cargar_catalogo_tls(_catalogos(args)),
                           cargar_catalogo_patrones(_catalogos(args)), nvd_ruta=_ruta_nvd(args),
-                          equivalencias=cargar_equivalencias(_catalogos(args)))
+                          equivalencias=cargar_equivalencias(_catalogos(args)),
+                          catalogo_credenciales=cred.cargar_catalogo_credenciales(_catalogos(args)))
         requisitos = cargar_requisitos(Path(_matriz(args)).with_name("requisitos_cra.yaml"))
     except MatrizInvalida as ex:
         decir(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -576,6 +614,7 @@ def _construir_parser() -> argparse.ArgumentParser:
             p.add_argument("--nmap", help=t("opt.nmap"))
             p.add_argument("--timeout", type=int, default=3600, help=t("opt.timeout"))
             p.add_argument("--vulners", action="store_true", help=t("opt.vulners"))
+            p.add_argument("--credentials", action="store_true", help=t("opt.credentials"))
 
     nuevo("help", "cmd.help")
     v = nuevo("validate", "cmd.validate")
@@ -592,6 +631,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--banners", help=t("opt.banners"))
     e.add_argument("--nvd", help=t("opt.db"))
     e.add_argument("--vulners-xml", help=t("opt.vulners_xml"))
+    e.add_argument("--credentials-json", help=t("opt.credentials_json"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
     c = nuevo("commands", "cmd.commands")

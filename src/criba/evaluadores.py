@@ -2,7 +2,7 @@
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
 Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C04 (escaneo TLS, catálogo y acceso en
-claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
+claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C03 (prueba de credenciales por defecto), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -25,6 +25,7 @@ from .rutas import CatalogoRutas, SondeoHttp, puertos_web_de
 from .ssh import CATEGORIAS, CatalogoSsh, EscaneoSsh
 from .tls import CatalogoTls, EscaneoTls
 from .vulners import EscaneoVulners
+from .credenciales import CatalogoCredenciales, EscaneoCredenciales, servicios_credenciales_de
 from .vulnerabilidades import DIAS_MAX_BASE, ConsultaVulns, cpe_con_version, servicios_de
 
 
@@ -47,6 +48,8 @@ class Contexto:
     patrones: CatalogoPatrones | None = None
     vulns: ConsultaVulns | None = None
     vulners: EscaneoVulners | None = None
+    credenciales: EscaneoCredenciales | None = None
+    catalogo_credenciales: CatalogoCredenciales | None = None
 
 
 @dataclass(frozen=True)
@@ -330,6 +333,56 @@ def _c06(ctx: Contexto):
     ), ev
 
 
+def _c03(ctx: Contexto):
+    """Credenciales por defecto aceptadas. Nunca demuestra cumplimiento (prueba intrusiva, la matriz lo impide).
+    No cumple si algún servicio acepta un par de la lista. Si no se ejecutó la prueba, o todos los servicios rechazan,
+    bloquean o no responden, queda sin evidencia suficiente."""
+    pre: dict[str, bool] = dict(precondiciones_tcp(ctx.tcp))
+    servicios = servicios_credenciales_de(ctx.tcp)
+    if ctx.tcp is not None and not servicios:
+        # Sin servicio de autenticación conocido, la matriz pide sin_evidencia (no cumple por ausencia): servicio_presente=False.
+        pre["PRE-AUTH-RESPONDE"] = pre["PRE-AUTH-MECANISMO-CONOCIDO"] = pre["PRE-AUTH-SIN-BLOQUEO"] = False
+        return Senales(precondiciones=pre, servicio_presente=False), {"servicios": []}
+    esc = ctx.credenciales
+    por_puerto = {n: (esc.servicio(n) if esc is not None else None) for n, _ in servicios}
+    probados = [r for r in por_puerto.values() if r is not None]
+    pre["PRE-AUTH-MECANISMO-CONOCIDO"] = bool(servicios)
+    pre["PRE-AUTH-RESPONDE"] = bool(probados) and all(r.respondio for r in probados) and len(probados) == len(por_puerto)
+    pre["PRE-AUTH-SIN-BLOQUEO"] = not any(r.bloqueo for r in probados)
+    incumplimiento = any(r.acepta_defecto for r in probados)
+    lista: list[dict[str, Any]] = []
+    for (numero, servicio), r in zip(servicios, por_puerto.values()):
+        if r is None:
+            lista.append({"puerto": f"{numero}/tcp", "servicio": servicio, "estado": "no probado"})
+            continue
+        lista.append({
+            "puerto": f"{numero}/tcp",
+            "servicio_probado": servicio,
+            "estado": r.resultado,
+            "numero_de_pares_probados": r.pares_probados,
+            "bloqueo_detectado": r.bloqueo,
+            # Se registra cuántos pares acepta y el usuario, no la contraseña (queda solo en credenciales.json).
+            "pares_por_defecto_aceptados": [a[0] for a in r.aceptados],
+        })
+    ev: dict[str, Any] = {
+        "servicios": lista,
+        "version_lista_credenciales": esc.catalogo if esc is not None else (
+            ctx.catalogo_credenciales.etiqueta if ctx.catalogo_credenciales is not None else "no disponible"),
+    }
+    if esc is not None:
+        ev["motor"] = esc.motor
+        ev["fecha"] = esc.fecha
+        ev["condiciones_red"] = f"prueba intrusiva desde la red local, un intento por par, pausa de {esc.pausa} s"
+    else:
+        ev["nota"] = "prueba no ejecutada (requiere analyze --credentials); sin evidencia"
+    ev["no_demuestra"] = "rechazar estos pares no prueba que no existan otras credenciales débiles"
+    return Senales(
+        precondiciones=pre,
+        servicio_presente=True if ctx.tcp is not None else None,
+        incumplimiento=incumplimiento,
+    ), ev
+
+
 def _c07(ctx: Contexto):
     """Versiones con vulnerabilidades conocidas. Nunca demuestra cumplimiento (la matriz lo impide). No cumple si la
     versión identificada de algún servicio coincide con un criterio de producto afectado de la copia local de la NVD."""
@@ -498,6 +551,7 @@ EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C04": _c04,
     "CRIBA-C05": _c05,
     "CRIBA-C06": _c06,
+    "CRIBA-C03": _c03,
     "CRIBA-C07": _c07,
     "CRIBA-C09": _c09,
     "CRIBA-C10": _c10,

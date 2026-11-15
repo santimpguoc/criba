@@ -5,6 +5,7 @@
   ssh.xml            algoritmos SSH (scripts de Nmap), si el TCP detectó SSH
   tls.xml            versiones y cifrados TLS (script de Nmap), si el TCP detectó interfaz web con TLS
   banners.xml        banners y cabeceras de los servicios abiertos (scripts de Nmap)
+  credenciales.json  resultado de la prueba de credenciales por defecto (C03), solo si se pidió
   vulners.xml        comparación opcional en línea con vulners.com (C07), solo si se pidió
   http.json          sondeo de rutas de administración de CRIBA, si el TCP detectó interfaz web
   mqtt.json          sondeo MQTT de CRIBA (conexión anónima), si el TCP detectó MQTT
@@ -31,6 +32,7 @@ from .i18n import t
 from .evaluadores import Contexto
 from .banners import CatalogoPatrones, leer_fichero_banners
 from .mqtt import leer_fichero_mqtt
+from .credenciales import CatalogoCredenciales, leer_fichero_credenciales
 from .vulnerabilidades import consultar_fichero
 from .vulners import leer_fichero_vulners
 from .rutas import CatalogoRutas, leer_fichero_http
@@ -88,6 +90,10 @@ class Dispositivo:
     @property
     def ruta_vulners(self) -> Path:
         return self.ruta / "vulners.xml"
+
+    @property
+    def ruta_credenciales(self) -> Path:
+        return self.ruta / "credenciales.json"
 
     @property
     def ruta_http(self) -> Path:
@@ -207,7 +213,7 @@ def cargar_aportaciones(ruta: str | Path) -> dict[str, Any]:
 
 def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh | None = None,
                 rutas_admin: CatalogoRutas | None = None, catalogo_tls: CatalogoTls | None = None,
-                patrones: CatalogoPatrones | None = None, nvd_ruta: Path | None = None,
+                patrones: CatalogoPatrones | None = None, catalogo_credenciales: CatalogoCredenciales | None = None, nvd_ruta: Path | None = None,
                 equivalencias: dict | None = None, ahora=None) -> Contexto:
     tcp = leer_fichero_nmap(str(dispositivo.ruta_tcp)) if dispositivo.ruta_tcp.is_file() else None
     return Contexto(
@@ -225,5 +231,7 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         banners=leer_fichero_banners(dispositivo.ruta_banners) if dispositivo.ruta_banners.is_file() else None,
         patrones=patrones,
         vulners=leer_fichero_vulners(dispositivo.ruta_vulners) if dispositivo.ruta_vulners.is_file() else None,
+        credenciales=leer_fichero_credenciales(dispositivo.ruta_credenciales) if dispositivo.ruta_credenciales.is_file() else None,
+        catalogo_credenciales=catalogo_credenciales,
         vulns=consultar_fichero(nvd_ruta, tcp, equivalencias or {}, ahora) if nvd_ruta is not None and tcp is not None else None,
     )
