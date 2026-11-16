@@ -26,10 +26,11 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `device set ID CAMPO VALOR` | Cambia `name`, `type`, `ip`, `manufacturer`, `model`, `firmware` o `notes`. El `id` no se cambia. Si cambia la IP avisa de que los escaneos guardados son de la IP anterior. |
 | `device remove ID [--yes]` | Borra la carpeta del dispositivo (escaneos, aportaciones e informes) tras confirmar. Solo si contiene un `dispositivo.yaml` válido. |
 | `scan ID` | Ejecuta Nmap (TCP completo y UDP) contra el dispositivo y guarda `tcp.xml` y `udp.xml`. Si el TCP identifica un servicio SSH, lanza además un escaneo de algoritmos SSH (`ssh2-enum-algos`, `sshv1`) y guarda `ssh.xml`; sin SSH detectado borra el `ssh.xml` anterior. Si identifica una interfaz web con TLS, lanza un escaneo de versiones y cifrados (`ssl-enum-ciphers`) y guarda `tls.xml`. Con puertos TCP abiertos, captura sus banners y cabeceras web (`banner`, `http-headers`) y guarda `banners.xml`. Si identifica MQTT, CRIBA prueba una conexión anónima al broker y una suscripción a `#` (sin Nmap; no publica ni guarda mensajes) y guarda `mqtt.json`. Si identifica una interfaz web, CRIBA pide sin autenticación las rutas de `catalogos/http/rutas_admin.yaml` (solo GET, sin seguir redirecciones ni guardar contenido) y guarda `http.json`. Pide confirmación. |
-| `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos y aportaciones). No toca la red. |
+| `report ID` | Genera `informe.json` e `informe.html` con lo que haya (escaneos, captura y aportaciones). No toca la red. |
 | `analyze ID` | `scan` y luego `report`. Si el escaneo falla, no genera informe. |
+| `capture ID [--pcap F]` | Lee una captura de tráfico que grabaste con Wireshark/dumpcap y extrae sus metadatos (destinos, puertos, cifrado, volumen) a `captura.json`, para C13 y C18. No toca la red: solo lee el fichero. Sin `--pcap`, busca `captura.pcapng` o `captura.pcap` en la carpeta del dispositivo. Nunca guarda el contenido de los paquetes. |
 | `commands ID` | Muestra los comandos de Nmap equivalentes (TCP, UDP, SSH, TLS y banners), sin ejecutarlos. |
-| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`, `--tls`, `--banners`, `--mqtt`, `--http`, `--nvd`, `--vulners-xml`, `--credentials-json`), salida JSON (uso avanzado). |
+| `evaluate` | Evaluación rápida sobre XML de Nmap (`--tcp`, `--udp`, `--ssh`, `--tls`, `--banners`, `--mqtt`, `--http`, `--nvd`, `--vulners-xml`, `--credentials-json`, `--capture`), salida JSON (uso avanzado). |
 | `validate MATRIZ` | Comprueba que un fichero de matriz es correcto. |
 | `vulns status [--check]` | Muestra la fecha, el tamaño y el contenido de la copia local de la NVD (`vulnerabilidades/nvd.sqlite`). Con `--check` pregunta a la NVD, tras confirmar, cuántas entradas han cambiado desde entonces. |
 | `vulns update [--yes]` | Descarga la NVD (la primera vez, entera y reanudable) o solo lo modificado desde la última actualización. Pide confirmación. Con la variable `CRIBA_NVD_API_KEY` usa una clave de API de la NVD y va más rápido. |
@@ -70,6 +71,24 @@ Pide su propia confirmación. El resultado (`vulners.xml`) solo se anota en la e
 (qué CVE ve cada fuente y referencias a exploits públicos); el estado lo decide siempre la copia local. Con `--yes` y
 sin `--vulners` no se pregunta ni se hace. Si falla, se avisa y el informe se genera igual. Para usar una copia en otra carpeta: variable `CRIBA_NVD` (ruta al
 fichero) o `evaluate --nvd`.
+
+## Captura de tráfico (C13 y C18)
+
+CRIBA no captura tráfico: lo grabas tú donde el tráfico del dispositivo sea visible (tu equipo haciendo de puerta de
+enlace de la VM, un puerto espejo del switch, o capturando en el router) con Wireshark o `dumpcap`, y dejas el `.pcap`
+o `.pcapng` en la carpeta del dispositivo (o lo pasas con `--pcap`). `capture ID` lo lee y guarda `captura.json`.
+
+- **C18 (destinos de comunicación):** inventario de los destinos con los que habla el dispositivo (IP y nombre DNS,
+  puerto, protocolo, si va cifrado o en claro, volumen y periodo). Nunca da `cumple` ni `no_cumple`: solo emite el
+  inventario (`requiere_evidencia_documental`); sin captura o sin tráfico, `sin_evidencia`.
+- **C13 (canal de actualización):** graba mientras **provocas** una comprobación de actualizaciones en el dispositivo.
+  `no_cumple` si la actualización viaja en claro; `cumple` si se ve tráfico de actualización y todo va cifrado;
+  `sin_evidencia` si no se ve tráfico de actualización. Para que CRIBA sepa cuál es el tráfico de actualización, lo mejor
+  es declararlo en `aportaciones.yaml` (`CRIBA-C13: destinos_actualizacion: [ota.fabricante.com, ...]`); si no, lo
+  deduce del dominio del fabricante (`--domain`) y de palabras clave del nombre (update, ota, firmware…). Si el
+  dispositivo no se actualiza, pon `CRIBA-C13: sin_mecanismo_de_actualizacion: true` y pasa a documental.
+
+Solo se leen metadatos, nunca el contenido de los paquetes. `captura.json` y el `.pcap` se quedan en `dispositivos/` (no se suben).
 
 ## Idioma y configuración
 

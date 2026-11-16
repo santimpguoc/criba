@@ -13,7 +13,8 @@ from criba.escaneo import (
     expandir_puertos, leer_xml_nmap, precondiciones_tcp, precondiciones_udp, resumir_puertos,
 )
 from criba.estados import Estado
-from criba.evaluadores import Contexto, evaluar_control
+from criba.evaluadores import EVALUADORES, Contexto, evaluar_control
+from criba import evaluadores as _ev
 from criba.matriz import cargar_matriz
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -216,9 +217,22 @@ class CatalogosYCliTest(unittest.TestCase):
     def test_catalogos_cargan(self):
         self.assertEqual(set(CATS), {"servicios_heredados", "protocolos_sin_cifrar", "depuracion"})
 
-    def test_control_no_implementado(self):
-        with self.assertRaises(NotImplementedError):
-            evaluar_control(M, "CRIBA-C13", ctx())
+    def test_cobertura_completa_de_evaluadores(self):
+        # Tras implementar C13 y C18, los 22 controles de la matriz tienen evaluador.
+        self.assertEqual(set(M.controles), set(EVALUADORES))
+
+    def test_control_desconocido_lanza_keyerror(self):
+        with self.assertRaises(KeyError):
+            evaluar_control(M, "CRIBA-C99", ctx())
+
+    def test_control_sin_evaluador_lanza_notimplemented(self):
+        # La rama que protege un control sin evaluador sigue viva aunque hoy estén todos.
+        guardado = _ev.EVALUADORES.pop("CRIBA-C13")
+        try:
+            with self.assertRaises(NotImplementedError):
+                evaluar_control(M, "CRIBA-C13", ctx())
+        finally:
+            _ev.EVALUADORES["CRIBA-C13"] = guardado
 
     def test_cli_evaluar(self):
         with tempfile.TemporaryDirectory() as d:

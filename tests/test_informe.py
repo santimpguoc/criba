@@ -77,9 +77,9 @@ class InformeTest(unittest.TestCase):
 
     def test_sin_datos_todo_es_sin_evidencia(self):
         inf = self.informe()
-        self.assertEqual(inf["cobertura"], {"evaluados": 20, "total": 22})
+        self.assertEqual(inf["cobertura"], {"evaluados": 22, "total": 22})
         self.assertEqual(inf["resumen"]["cumple"], 0)
-        self.assertEqual(len(inf["sin_evaluador"]), 2)
+        self.assertEqual(len(inf["sin_evaluador"]), 0)
         self.assertEqual(inf["generado_utc"], "2026-11-08T00:00:00+00:00")
 
     def test_controles_sin_evaluador_no_tienen_estado(self):
@@ -88,7 +88,7 @@ class InformeTest(unittest.TestCase):
         ids_pend = {c["control"] for c in inf["sin_evaluador"]}
         self.assertFalse(ids_eval & ids_pend)
         self.assertEqual(len(ids_eval | ids_pend), 22)
-        self.assertEqual(sum(inf["resumen"].values()), 20)
+        self.assertEqual(sum(inf["resumen"].values()), 22)
 
     def test_el_informe_incluye_requisitos_y_alcance_de_cada_control(self):
         reqs = {"CRA-I.2j": "Limitación de las superficies de ataque"}
@@ -117,10 +117,10 @@ class InformeTest(unittest.TestCase):
         for ident in ("f-estado", "f-prioridad", "f-tipo", "f-cra", "f-texto", "f-orden", "f-reiniciar", "f-cuenta"):
             self.assertIn(f"id='{ident}'", html)
         self.assertIn("id='filtros' class='filtros' hidden", html)  # sin JavaScript no hay barra y se ve todo
-        self.assertEqual(html.count("class='ctl "), 20)
+        self.assertEqual(html.count("class='ctl "), 22)
         for atributo in ("data-id", "data-estado", "data-prioridad", "data-tipo", "data-cra", "data-rango-estado",
                          "data-rango-prioridad", "data-buscar"):
-            self.assertEqual(len(re.findall(rf"<details[^>]*{atributo}=", html)), 20, atributo)
+            self.assertEqual(len(re.findall(rf"<details[^>]*{atributo}=", html)), 22, atributo)
         self.assertIn("data-cra='CRA-I.2j'", html)
         self.assertIn("Mostrando {n} de {total} controles", html)
 
@@ -145,9 +145,9 @@ class InformeTest(unittest.TestCase):
         html = a_html(self.informe())
         self.assertIn("<option value='alta'>alta</option>", html)
         self.assertIn("<option value='CRA-I.2j'>CRA-I.2j</option>", html)
-        # CRA-I.2g solo lo cubre C18, que todavía no tiene evaluador: no debe ofrecerse como filtro.
+        # CRA-I.2g solo lo cubre C18, que ya tiene evaluador: debe ofrecerse como filtro.
         self.assertEqual([c.id for c in M.controles.values() if "CRA-I.2g" in c.requisitos_cra], ["CRIBA-C18"])
-        self.assertNotIn("<option value='CRA-I.2g'", html)
+        self.assertIn("<option value='CRA-I.2g'", html)
 
     def test_json_serializable(self):
         json.dumps(self.informe(), ensure_ascii=False)

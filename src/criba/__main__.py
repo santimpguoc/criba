@@ -30,6 +30,7 @@ from .banners import cargar_catalogo_patrones, leer_fichero_banners
 from . import mqtt as sondeo_mqtt
 from . import credenciales as cred
 from . import seguridad_txt as segtxt
+from . import captura as captura_trafico
 from . import nvd
 from . import rutas as sondeo_http
 from .ssh import cargar_catalogo_ssh, leer_fichero_ssh
@@ -116,6 +117,7 @@ def _cmd_evaluate(args) -> int:
             catalogo_credenciales=cred.cargar_catalogo_credenciales(_catalogos(args)),
             dominio_fabricante=args.domain or "",
             security_txt=segtxt.leer_fichero_security_txt(args.security_txt) if args.security_txt else None,
+            captura=captura_trafico.leer_fichero_captura(args.capture) if args.capture else None,
         )
     except MatrizInvalida as ex:
         decir(t("cli.matrix_invalid"), *ex.errores, sep="\n  - ")
@@ -452,6 +454,38 @@ def _cmd_analyze(args) -> int:
     return _cmd_report(args)
 
 
+def _cmd_capture(args) -> int:
+    """Ingiere el pcap que el operador ha grabado (C13 y C18). No toca la red: solo lee el fichero.
+
+    CRIBA extrae metadatos (destinos, puertos, cifrado, volumen) y los guarda en captura.json. Nunca contenido."""
+    try:
+        d = cargar_dispositivo(_ruta_dispositivo(args.device))
+    except (DispositivoInvalido, OSError) as ex:
+        return _error(ex)
+    pcap = Path(args.pcap) if args.pcap else d.ruta_pcap()
+    if pcap is None:
+        return _error(t("cli.capture_no_pcap", ruta=d.ruta))
+    if not pcap.is_file():
+        return _error(t("cli.capture_not_found", ruta=pcap))
+    cabecera(t("cli.banner_capture", id=d.id), t("cli.device_detail", nombre=d.nombre, ip=d.ip))
+    seccion(t("cli.capture_header"))
+    try:
+        cap = captura_trafico.leer_fichero_pcap(pcap, d.ip)
+    except (captura_trafico.CapturaInvalida, ValueError, OSError) as ex:
+        return _error(t("cli.capture_error", ruta=pcap, msg=ex))
+    captura_trafico.guardar(cap, d.ruta_captura)
+    publicos = len({f.ip_destino for f in cap.flujos if f.ambito == "publico"})
+    decir(t("cli.capture_result", fichero=pcap.name, leidos=cap.paquetes_leidos,
+            propios=cap.paquetes_del_dispositivo, destinos=len(cap.flujos), publicos=publicos))
+    cifrado_texto = {"cifrado": "cli.cifrado_cifrado", "en_claro": "cli.cifrado_en_claro",
+                     "indeterminado": "cli.cifrado_indeterminado"}
+    for f in cap.flujos:
+        decir(t("cli.capture_flow", destino=f.nombre or f.ip_destino, puerto=f.puerto_destino,
+                protocolo=f.protocolo, cifrado=t(cifrado_texto[f.cifrado])))
+    decir(t("cli.saved", ruta=d.ruta_captura))
+    return 0
+
+
 def _cmd_new_device(args) -> int:
     try:
         d = crear_dispositivo(args.root, args.id, args.ip, args.name, args.type, args.notes,
@@ -653,6 +687,7 @@ def _construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--vulners-xml", help=t("opt.vulners_xml"))
     e.add_argument("--credentials-json", help=t("opt.credentials_json"))
     e.add_argument("--security-txt", help=t("opt.security_txt_json"))
+    e.add_argument("--capture", help=t("opt.capture_json"))
     e.add_argument("--domain", default="", help=t("opt.domain"))
     e.add_argument("--control", action="append", help=t("opt.control"))
 
@@ -670,6 +705,10 @@ def _construir_parser() -> argparse.ArgumentParser:
     r.add_argument("device")
     comunes(r)
     r.add_argument("--output", help=t("opt.output"))
+
+    cap = nuevo("capture", "cmd.capture")
+    cap.add_argument("device")
+    cap.add_argument("--pcap", help=t("opt.pcap"))
 
     n = nuevo("new-device", "cmd.new_device")
     n.add_argument("id")
@@ -731,7 +770,7 @@ def main(argv: list[str] | None = None) -> int:
     return {
         "help": _cmd_help, "validate": _cmd_validate, "evaluate": _cmd_evaluate, "commands": _cmd_commands,
         "scan": _cmd_scan, "analyze": _cmd_analyze, "report": _cmd_report, "new-device": _cmd_new_device,
-        "config": _cmd_config, "device": _cmd_device, "vulns": _cmd_vulns,
+        "capture": _cmd_capture, "config": _cmd_config, "device": _cmd_device, "vulns": _cmd_vulns,
     }[args.orden](args)
 
 

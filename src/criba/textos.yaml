@@ -29,6 +29,7 @@ help.text:
       scan ID               Ejecuta Nmap (TCP y UDP) contra el dispositivo y guarda los resultados.
       report ID             Genera informe.json e informe.html con lo que haya (escaneos y aportaciones).
       analyze ID            Escanea y genera el informe, todo seguido.
+      capture ID            Lee un .pcap/.pcapng que grabaste (Wireshark) y extrae destinos y cifrado (C13 y C18).
       commands ID           Muestra las órdenes de Nmap equivalentes, sin ejecutarlas.
       evaluate              Evaluación rápida de controles sobre XML de Nmap (uso avanzado).
       validate MATRIZ       Comprueba que un fichero de matriz es correcto.
@@ -74,6 +75,7 @@ help.text:
       scan ID               Runs Nmap (TCP and UDP) against the device and saves the results.
       report ID             Builds informe.json and informe.html from what is available (scans and supplied evidence).
       analyze ID            Scans and builds the report, in one go.
+      capture ID            Reads a .pcap/.pcapng you recorded (Wireshark) and extracts destinations and encryption (C13 and C18).
       commands ID           Prints the equivalent Nmap commands without running them.
       evaluate              Quick control evaluation from Nmap XML (advanced use).
       validate MATRIX       Checks that a matrix file is correct.
@@ -220,6 +222,45 @@ cli.plan_security_txt:
 cli.security_txt_result:
   es: "{dominio}: {resultado}; contacto publicado: {contacto}"
   en: "{dominio}: {resultado}; contact published: {contacto}"
+cmd.capture:
+  es: "Lee una captura de tráfico (.pcap/.pcapng) aportada por el operador y extrae sus metadatos (C13 y C18)"
+  en: "Reads a traffic capture (.pcap/.pcapng) provided by the operator and extracts its metadata (C13 and C18)"
+opt.pcap:
+  es: "Fichero de captura a leer (si no, se busca uno en la carpeta del dispositivo)"
+  en: "Capture file to read (otherwise one is looked for in the device folder)"
+opt.capture_json:
+  es: "captura.json con los metadatos de la captura de tráfico (C13 y C18)"
+  en: "captura.json with the traffic capture metadata (C13 and C18)"
+cli.banner_capture:
+  es: "Captura de {id}"
+  en: "Capture of {id}"
+cli.capture_header:
+  es: "Lectura de la captura de tráfico (solo metadatos, nunca contenido)"
+  en: "Reading the traffic capture (metadata only, never content)"
+cli.capture_no_pcap:
+  es: "No hay ningún .pcap o .pcapng en {ruta}. Graba el tráfico con Wireshark y deja el fichero ahí, o indícalo con --pcap."
+  en: "There is no .pcap or .pcapng in {ruta}. Capture the traffic with Wireshark and leave the file there, or point to it with --pcap."
+cli.capture_not_found:
+  es: "No se encuentra el fichero de captura: {ruta}"
+  en: "Capture file not found: {ruta}"
+cli.capture_error:
+  es: "No se pudo leer la captura {ruta}: {msg}"
+  en: "The capture {ruta} could not be read: {msg}"
+cli.capture_result:
+  es: "{fichero}: {leidos} paquetes leídos, {propios} del dispositivo; {destinos} destinos ({publicos} públicos)"
+  en: "{fichero}: {leidos} packets read, {propios} from the device; {destinos} destinations ({publicos} public)"
+cli.capture_flow:
+  es: "  {destino}:{puerto}/{protocolo} - {cifrado}"
+  en: "  {destino}:{puerto}/{protocolo} - {cifrado}"
+cli.cifrado_cifrado:
+  es: "cifrado"
+  en: "encrypted"
+cli.cifrado_en_claro:
+  es: "en claro"
+  en: "cleartext"
+cli.cifrado_indeterminado:
+  es: "sin determinar"
+  en: "undetermined"
 cli.yes:
   es: "sí"
   en: "yes"
@@ -549,6 +590,10 @@ dev.template:
     #   instrucciones_disponibles: true
     #   restablecimiento_completado: true
     #   datos_accesibles_tras_restablecer: false
+    # CRIBA-C13:    # canal de actualización (necesita una captura: comando `capture`)
+    #   destinos_actualizacion: [ota.fabricante.com, 93.184.216.34]   # a qué destinos va la actualización que provocaste
+    #   procedimiento: "forcé la comprobación de actualización desde la app a las 10:00"
+    #   sin_mecanismo_de_actualizacion: true    # úsalo solo si el dispositivo no se actualiza (pasa a documental)
     # CRIBA-C02:    # servicios (puertos TCP) que el fabricante declara necesarios
     #   aportado: true
     #   referencia: "manual del fabricante, p. 12"
@@ -575,6 +620,10 @@ dev.template:
     #   instrucciones_disponibles: true
     #   restablecimiento_completado: true
     #   datos_accesibles_tras_restablecer: false
+    # CRIBA-C13:    # update channel (needs a capture: `capture` command)
+    #   destinos_actualizacion: [ota.fabricante.com, 93.184.216.34]   # destinations the update you triggered goes to
+    #   procedimiento: "I forced the update check from the app at 10:00"
+    #   sin_mecanismo_de_actualizacion: true    # use only if the device does not update (becomes documentary)
     # CRIBA-C02:    # services (TCP ports) the manufacturer declares as necessary
     #   aportado: true
     #   referencia: "manufacturer manual, p. 12"

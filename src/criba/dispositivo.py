@@ -9,6 +9,8 @@
   vulners.xml        comparación opcional en línea con vulners.com (C07), solo si se pidió
   http.json          sondeo de rutas de administración de CRIBA, si el TCP detectó interfaz web
   mqtt.json          sondeo MQTT de CRIBA (conexión anónima), si el TCP detectó MQTT
+  captura.pcap(ng)   captura de tráfico que aporta el operador (C13 y C18); CRIBA solo la lee
+  captura.json       metadatos extraídos de la captura (destinos, puertos, cifrado, volumen), sin contenido
   aportaciones.yaml  lo aportado por el fabricante o anotado por el operador (ver documental.py)
   informe.json/html  generados por `python -m criba informe`
 
@@ -34,7 +36,7 @@ from .banners import CatalogoPatrones, leer_fichero_banners
 from .mqtt import leer_fichero_mqtt
 from .credenciales import CatalogoCredenciales, leer_fichero_credenciales
 from .seguridad_txt import leer_fichero_security_txt
-from .seguridad_txt import leer_fichero_security_txt
+from .captura import leer_fichero_captura
 from .vulnerabilidades import consultar_fichero
 from .vulners import leer_fichero_vulners
 from .rutas import CatalogoRutas, leer_fichero_http
@@ -105,6 +107,25 @@ class Dispositivo:
     @property
     def ruta_security_txt(self) -> Path:
         return self.ruta / "security_txt.json"
+
+    @property
+    def ruta_captura(self) -> Path:
+        """Artefacto de metadatos de la captura (lo genera CRIBA a partir del pcap del operador)."""
+        return self.ruta / "captura.json"
+
+    def ruta_pcap(self) -> Path | None:
+        """Localiza el pcap aportado por el operador en la carpeta del dispositivo, o None.
+
+        Prioridad: captura.pcapng, captura.pcap; en su defecto, el primer *.pcapng o *.pcap por orden alfabético."""
+        for nombre in ("captura.pcapng", "captura.pcap"):
+            c = self.ruta / nombre
+            if c.is_file():
+                return c
+        for patron in ("*.pcapng", "*.pcap"):
+            encontrados = sorted(self.ruta.glob(patron))
+            if encontrados:
+                return encontrados[0]
+        return None
 
 
 def validar_ip_privada(ip: str) -> str:
@@ -243,5 +264,6 @@ def contexto_de(dispositivo: Dispositivo, catalogos, algoritmos_ssh: CatalogoSsh
         catalogo_credenciales=catalogo_credenciales,
         dominio_fabricante=dispositivo.dominio,
         security_txt=leer_fichero_security_txt(dispositivo.ruta_security_txt) if dispositivo.ruta_security_txt.is_file() else None,
+        captura=leer_fichero_captura(dispositivo.ruta_captura) if dispositivo.ruta_captura.is_file() else None,
         vulns=consultar_fichero(nvd_ruta, tcp, equivalencias or {}, ahora) if nvd_ruta is not None and tcp is not None else None,
     )

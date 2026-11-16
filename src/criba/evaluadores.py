@@ -2,7 +2,7 @@
 
 Un evaluador no decide el estado: solo dice qué se ha observado. La decisión es del motor.
 Implementados en esta versión: C01, C10 y C12 (escaneo Nmap y catálogo), C02 (escaneo y lista declarada), C04 (escaneo TLS, catálogo y acceso en
-claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C03 (prueba de credenciales por defecto), C08 (security.txt del fabricante), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones) y C11 (escaneo SSH y catálogo de algoritmos).
+claro según el sondeo de rutas), C05 (sondeo de rutas de administración), C03 (prueba de credenciales por defecto), C08 (security.txt del fabricante), C06 (sondeo MQTT), C07 (copia local de la NVD), C09 (banners y catálogo de patrones), C11 (escaneo SSH y catálogo de algoritmos) y C13/C18 (lectura de una captura de tráfico aportada por el operador: canal de actualización e inventario de destinos).
 
 Coincidencia con el catálogo: se compara el nombre de servicio que informa Nmap (en minúsculas) y el protocolo
 de transporte. Los datos del dispositivo son entradas no fiables y solo se comparan, nunca se interpretan.
@@ -27,6 +27,7 @@ from .tls import CatalogoTls, EscaneoTls
 from .vulners import EscaneoVulners
 from .credenciales import CatalogoCredenciales, EscaneoCredenciales, servicios_credenciales_de
 from .seguridad_txt import ResultadoSecurityTxt
+from .captura import Captura, Flujo, EN_CLARO, INDETERMINADO
 from .vulnerabilidades import DIAS_MAX_BASE, ConsultaVulns, cpe_con_version, servicios_de
 
 
@@ -53,6 +54,7 @@ class Contexto:
     catalogo_credenciales: CatalogoCredenciales | None = None
     dominio_fabricante: str = ""
     security_txt: ResultadoSecurityTxt | None = None
+    captura: Captura | None = None
 
 
 @dataclass(frozen=True)
@@ -578,6 +580,120 @@ def _c11(ctx: Contexto):
     ), ev
 
 
+# Palabras que, en un nombre DNS, sugieren un servicio de actualización. Son heurísticas: la evidencia anota por qué
+# se consideró un flujo como de actualización, para que el revisor lo juzgue.
+PALABRAS_ACTUALIZACION = ("update", "updates", "ota", "firmware", "fwupd", "fota", "upgrade", "swupdate", "download")
+
+
+def _es_destino_actualizacion(f: Flujo, declarados: tuple[str, ...], dominio: str) -> str:
+    """Devuelve el método por el que el flujo se asocia a una actualización, o '' si no se asocia.
+
+    Prioridad: si el operador declaró destinos, solo esos cuentan (lo más preciso: sabe qué provocó). Si no declaró
+    ninguno, se recurre al dominio del fabricante y a palabras clave del nombre DNS."""
+    nombre = (f.nombre or "").lower()
+    if declarados:
+        for d in declarados:
+            dl = d.lower()
+            if dl and (dl == f.ip_destino or (nombre and dl in nombre)):
+                return "destino_declarado"
+        return ""
+    if dominio and nombre and (nombre == dominio.lower() or nombre.endswith("." + dominio.lower())):
+        return "dominio_fabricante"
+    if any(p in nombre for p in PALABRAS_ACTUALIZACION):
+        return "palabra_clave_en_nombre"
+    return ""
+
+
+def _destinos_declarados(aportaciones: Mapping[str, Any]) -> tuple[str, ...]:
+    e = aportaciones.get("CRIBA-C13")
+    if not isinstance(e, Mapping):
+        return ()
+    lista = e.get("destinos_actualizacion")
+    if not isinstance(lista, list):
+        return ()
+    return tuple(str(x).strip() for x in lista if isinstance(x, (str,)) and str(x).strip())
+
+
+def _c13(ctx: Contexto):
+    """Canal cifrado en la consulta y descarga de actualizaciones. Puede demostrar cumplimiento (observación pasiva).
+    El operador provoca una comprobación de actualizaciones mientras graba el tráfico; CRIBA lee la captura. Si el
+    dispositivo no actualiza, el operador lo declara (sin_mecanismo_de_actualizacion) y el control pasa a documental.
+    No cumple si algún flujo de actualización va en claro; cumple si se observa tráfico de actualización y todo va
+    cifrado; sin evidencia si no se observa tráfico de actualización en la captura."""
+    e = ctx.aportaciones.get("CRIBA-C13")
+    e = e if isinstance(e, Mapping) else {}
+    sin_mecanismo = True if e.get("sin_mecanismo_de_actualizacion") is True else None
+    cap = ctx.captura
+    declarados = _destinos_declarados(ctx.aportaciones)
+    hay_captura = cap is not None and cap.hay_trafico
+    flujos_act: list[tuple[Flujo, str]] = []
+    if cap is not None:
+        for f in cap.flujos:
+            metodo = _es_destino_actualizacion(f, declarados, ctx.dominio_fabricante)
+            if metodo:
+                flujos_act.append((f, metodo))
+    en_claro = [f for f, _ in flujos_act if f.cifrado == EN_CLARO]
+    indeterminados = [f for f, _ in flujos_act if f.cifrado == INDETERMINADO]
+    pre = {
+        "PRE-CAPTURA-ACTUALIZACION": hay_captura,
+        "PRE-TRAFICO-ACTUALIZACION-OBSERVADO": bool(flujos_act),
+    }
+    ev: dict[str, Any] = {}
+    if cap is None:
+        ev["captura"] = ("no aportada (graba el tráfico mientras provocas una comprobación de actualizaciones y "
+                         "ejecútalo con 'capture'); o declara sin_mecanismo_de_actualizacion si el dispositivo no actualiza")
+    else:
+        ev["fichero_captura"] = cap.fichero
+        ev["metodo_de_asociacion"] = ("destinos declarados por el operador" if declarados
+                                      else "dominio del fabricante y palabras clave del nombre DNS")
+        ev["destinos_de_actualizacion_declarados"] = list(declarados) if declarados else "ninguno"
+        ev["flujos_de_actualizacion_observados"] = [{
+            "destino": f.nombre or f.ip_destino, "ip": f.ip_destino, "puerto": f.puerto_destino,
+            "protocolo": f.protocolo, "cifrado": f.cifrado, "motivo_cifrado": f.motivo, "asociado_por": metodo,
+        } for f, metodo in flujos_act] or "ninguno"
+        if indeterminados:
+            ev["aviso"] = ("hay flujos de actualización cuyo cifrado no se pudo determinar por los metadatos; "
+                           "no bastan para afirmar que el canal es cifrado")
+        if e.get("procedimiento"):
+            ev["procedimiento_del_operador"] = str(e.get("procedimiento"))
+    ev["no_demuestra"] = ("la firma de las actualizaciones, la comprobación de integridad ni la autenticación del "
+                          "servidor; solo si el canal observado va cifrado. Solo metadatos, nunca contenido")
+    senales = Senales(
+        precondiciones=pre,
+        incumplimiento=bool(en_claro),
+        evidencia_positiva=bool(flujos_act) and not en_claro and not indeterminados,
+        entradas={"sin_mecanismo_de_actualizacion": sin_mecanismo},
+    )
+    return senales, ev
+
+
+def _c18(ctx: Contexto):
+    """Destinos de comunicación del dispositivo (minimización de datos). Nunca demuestra cumplimiento: CRIBA solo
+    emite un inventario de destinos que el fabricante debe justificar. Con una captura con tráfico, el resultado es
+    requiere_evidencia_documental; sin captura o sin tráfico, sin_evidencia_suficiente. No inspecciona contenido."""
+    cap = ctx.captura
+    hay_trafico = cap is not None and cap.hay_trafico
+    pre = {"PRE-CAPTURA-TRAFICO-USO-NORMAL": hay_trafico}
+    ev: dict[str, Any] = {}
+    if cap is None:
+        ev["captura"] = ("no aportada (graba el tráfico de uso normal del dispositivo y ejecútalo con 'capture')")
+        return Senales(precondiciones=pre), ev
+    publicos = [f for f in cap.flujos if f.ambito == "publico"]
+    ev["fichero_captura"] = cap.fichero
+    ev["paquetes_del_dispositivo"] = cap.paquetes_del_dispositivo
+    ev["destinos_distintos"] = len({(f.ip_destino, f.puerto_destino, f.protocolo) for f in cap.flujos})
+    ev["destinos_publicos"] = len({f.ip_destino for f in publicos})
+    ev["inventario_de_destinos"] = [{
+        "destino": f.nombre or f.ip_destino, "ip": f.ip_destino, "puerto": f.puerto_destino, "protocolo": f.protocolo,
+        "ambito": f.ambito, "cifrado": f.cifrado, "motivo_cifrado": f.motivo,
+        "bytes_salientes": f.bytes_salientes, "bytes_entrantes": f.bytes_entrantes, "paquetes": f.paquetes,
+        "primero": f.primero, "ultimo": f.ultimo,
+    } for f in cap.flujos]
+    ev["no_demuestra"] = ("qué datos se envían ni si son necesarios; CRIBA no inspecciona el contenido. El inventario "
+                          "es el punto de partida para que el fabricante justifique cada destino")
+    return Senales(precondiciones=pre), ev
+
+
 EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C01": _c01,
     "CRIBA-C02": _c02,
@@ -591,6 +707,8 @@ EVALUADORES: dict[str, Callable[[Contexto], tuple[Senales, dict[str, Any]]]] = {
     "CRIBA-C10": _c10,
     "CRIBA-C11": _c11,
     "CRIBA-C12": _c12,
+    "CRIBA-C13": _c13,
+    "CRIBA-C18": _c18,
 }
 
 
