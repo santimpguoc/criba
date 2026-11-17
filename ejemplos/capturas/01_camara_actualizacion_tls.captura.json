@@ -1,7 +1,7 @@
 {
   "formato": "criba-captura/1",
   "objetivo": "192.168.8.50",
-  "fecha": "2026-11-17T11:52:48+00:00",
+  "fecha": "2026-11-17T12:40:14+00:00",
   "fichero": "01_camara_actualizacion_tls.pcapng",
   "paquetes_leidos": 6,
   "paquetes_del_dispositivo": 6,
@@ -17,8 +17,8 @@
       "paquetes": 1,
       "bytes_salientes": 12,
       "bytes_entrantes": 0,
-      "primero": "1970-01-01T00:00:01+00:00",
-      "ultimo": "1970-01-01T00:00:01+00:00"
+      "primero": "2026-11-17T10:00:03+00:00",
+      "ultimo": "2026-11-17T10:00:03+00:00"
     },
     {
       "protocolo": "udp",
@@ -31,8 +31,8 @@
       "paquetes": 1,
       "bytes_salientes": 48,
       "bytes_entrantes": 0,
-      "primero": "1970-01-01T00:00:01+00:00",
-      "ultimo": "1970-01-01T00:00:01+00:00"
+      "primero": "2026-11-17T10:00:15+00:00",
+      "ultimo": "2026-11-17T10:00:15+00:00"
     },
     {
       "protocolo": "tcp",
@@ -45,8 +45,8 @@
       "paquetes": 2,
       "bytes_salientes": 43,
       "bytes_entrantes": 7,
-      "primero": "1970-01-01T00:00:01+00:00",
-      "ultimo": "1970-01-01T00:00:01+00:00"
+      "primero": "2026-11-17T10:00:06+00:00",
+      "ultimo": "2026-11-17T10:00:09+00:00"
     },
     {
       "protocolo": "tcp",
@@ -59,8 +59,8 @@
       "paquetes": 1,
       "bytes_salientes": 43,
       "bytes_entrantes": 0,
-      "primero": "1970-01-01T00:00:01+00:00",
-      "ultimo": "1970-01-01T00:00:01+00:00"
+      "primero": "2026-11-17T10:00:12+00:00",
+      "ultimo": "2026-11-17T10:00:12+00:00"
     },
     {
       "protocolo": "udp",
@@ -73,8 +73,8 @@
       "paquetes": 1,
       "bytes_salientes": 0,
       "bytes_entrantes": 64,
-      "primero": "1970-01-01T00:00:01+00:00",
-      "ultimo": "1970-01-01T00:00:01+00:00"
+      "primero": "2026-11-17T10:00:00+00:00",
+      "ultimo": "2026-11-17T10:00:00+00:00"
     }
   ]
 }

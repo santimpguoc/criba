@@ -25,19 +25,8 @@ reales.
 
 ## Cómo probarlos
 
-**Rápido** (sin registrar dispositivo; usa el `captura.json` ya extraído):
-
-```bash
-# Linux/macOS
-PYTHONPATH=src python -m criba evaluate --capture ejemplos/capturas/01_camara_actualizacion_tls.captura.json \
-    --control CRIBA-C13 --control CRIBA-C18
-```
-```powershell
-# Windows PowerShell
-$env:PYTHONPATH="src"; python -m criba evaluate --capture ejemplos\capturas\01_camara_actualizacion_tls.captura.json --control CRIBA-C13 --control CRIBA-C18
-```
-
-**Pipeline completo** (desde el `.pcapng`, como sería en la práctica):
+**Forma normal — `capture` + `report`** (desde el `.pcapng`, como sería en la práctica). Es la que da la salida clara
+en consola (banner) y el informe legible `informe.html`:
 
 ```powershell
 python -m criba new-device camara-demo --ip 192.168.8.50 --name "Camara demo"
@@ -47,7 +36,15 @@ python -m criba report camara-demo
 ```
 
 La IP del `new-device` debe coincidir con la del escenario (`192.168.8.50`, `.60`, `.70`): CRIBA usa la IP del
-dispositivo para orientar cada flujo.
+dispositivo para orientar cada flujo. Abre `dispositivos\camara-demo\informe.html` para ver el resultado.
+
+**Para scripting o pruebas — `evaluate`** (salida JSON, sin registrar dispositivo; usa el `captura.json` ya extraído).
+Es la orden de bajo nivel, pensada para encadenar con otras herramientas o depurar un control concreto, no para leerla
+a simple vista:
+
+```powershell
+$env:PYTHONPATH="src"; python -m criba evaluate --capture ejemplos\capturas\01_camara_actualizacion_tls.captura.json --control CRIBA-C13 --control CRIBA-C18
+```
 
 ## Regenerar
 

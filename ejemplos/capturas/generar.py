@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import struct
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -25,6 +26,10 @@ from criba import captura as C  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
 MARCA = "GENERADO sinteticamente por CRIBA (ejemplos/capturas/generar.py). No es trafico real de ningun dispositivo."
+
+# Marca temporal base de las capturas de ejemplo (ilustrativa). Cada paquete va unos segundos despues del anterior.
+BASE_TS = datetime(2026, 11, 17, 10, 0, 0, tzinfo=timezone.utc).timestamp()
+PASO_SEGUNDOS = 3
 
 MAC_DISP = b"\x02\x00\x00\x00\x00\x01"
 MAC_GW = b"\x02\x00\x00\x00\x00\xfe"
@@ -90,7 +95,9 @@ def escribir_pcapng(ruta: Path, paquetes: list[bytes], comentario: str) -> None:
     idb = bloque(0x00000001, struct.pack(orden + "HHI", 1, 0, 65535) + fin)  # linktype 1 = Ethernet
     cuerpo = shb + idb
     for i, p in enumerate(paquetes):
-        epb = struct.pack(orden + "IIIII", 0, 0, 1_700_000 + i, len(p), len(p)) + p + b"\x00" * ((-len(p)) % 4)
+        unidades = int((BASE_TS + i * PASO_SEGUNDOS) * 1_000_000)   # resolucion por defecto de pcapng: microsegundos
+        th, tl = (unidades >> 32) & 0xFFFFFFFF, unidades & 0xFFFFFFFF
+        epb = struct.pack(orden + "IIIII", 0, th, tl, len(p), len(p)) + p + b"\x00" * ((-len(p)) % 4)
         cuerpo += bloque(0x00000006, epb)
     ruta.write_bytes(cuerpo)
 
