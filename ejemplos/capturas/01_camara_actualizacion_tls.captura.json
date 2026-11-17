@@ -1,0 +1,80 @@
+{
+  "formato": "criba-captura/1",
+  "objetivo": "192.168.8.50",
+  "fecha": "2026-11-17T11:52:48+00:00",
+  "fichero": "01_camara_actualizacion_tls.pcapng",
+  "paquetes_leidos": 6,
+  "paquetes_del_dispositivo": 6,
+  "flujos": [
+    {
+      "protocolo": "tcp",
+      "ip_destino": "1.1.1.1",
+      "puerto_destino": 53,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 12,
+      "bytes_entrantes": 0,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "udp",
+      "ip_destino": "162.159.200.1",
+      "puerto_destino": 123,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 48,
+      "bytes_entrantes": 0,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "tcp",
+      "ip_destino": "93.184.216.10",
+      "puerto_destino": 443,
+      "nombre": "ota.ejemplo-fabricante.example",
+      "cifrado": "cifrado",
+      "motivo": "handshake_tls",
+      "ambito": "publico",
+      "paquetes": 2,
+      "bytes_salientes": 43,
+      "bytes_entrantes": 7,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "tcp",
+      "ip_destino": "93.184.216.20",
+      "puerto_destino": 443,
+      "nombre": "",
+      "cifrado": "cifrado",
+      "motivo": "handshake_tls",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 43,
+      "bytes_entrantes": 0,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "udp",
+      "ip_destino": "192.168.8.1",
+      "puerto_destino": 53,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "privado",
+      "paquetes": 1,
+      "bytes_salientes": 0,
+      "bytes_entrantes": 64,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    }
+  ]
+}

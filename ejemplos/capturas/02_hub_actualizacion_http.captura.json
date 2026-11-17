@@ -1,0 +1,66 @@
+{
+  "formato": "criba-captura/1",
+  "objetivo": "192.168.8.60",
+  "fecha": "2026-11-17T11:52:48+00:00",
+  "fichero": "02_hub_actualizacion_http.pcapng",
+  "paquetes_leidos": 4,
+  "paquetes_del_dispositivo": 4,
+  "flujos": [
+    {
+      "protocolo": "udp",
+      "ip_destino": "162.159.200.1",
+      "puerto_destino": 123,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 48,
+      "bytes_entrantes": 0,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "tcp",
+      "ip_destino": "93.184.216.30",
+      "puerto_destino": 80,
+      "nombre": "firmware.ejemplo-hub.example",
+      "cifrado": "en_claro",
+      "motivo": "marcador_http",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 73,
+      "bytes_entrantes": 0,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "tcp",
+      "ip_destino": "93.184.216.40",
+      "puerto_destino": 443,
+      "nombre": "",
+      "cifrado": "cifrado",
+      "motivo": "handshake_tls",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 43,
+      "bytes_entrantes": 0,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    },
+    {
+      "protocolo": "udp",
+      "ip_destino": "192.168.8.1",
+      "puerto_destino": 53,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "privado",
+      "paquetes": 1,
+      "bytes_salientes": 0,
+      "bytes_entrantes": 62,
+      "primero": "1970-01-01T00:00:01+00:00",
+      "ultimo": "1970-01-01T00:00:01+00:00"
+    }
+  ]
+}
