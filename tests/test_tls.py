@@ -83,7 +83,7 @@ class LectorTest(unittest.TestCase):
     def test_comando(self):
         self.assertEqual(comando_tls("192.168.1.20", frozenset({443, 8443}), "s.xml"),
                          ["nmap", "-sT", "--unprivileged", "-p", "443,8443", "--script", "ssl-enum-ciphers", "-T3",
-                          "-oX", "s.xml", "192.168.1.20"])
+                          "--stats-every", "15s", "-oX", "s.xml", "192.168.1.20"])
 
 
 class CatalogoTest(unittest.TestCase):

@@ -345,7 +345,11 @@ def _cmd_scan(args) -> int:
         nmap = localizar_nmap(args.nmap)
     except (NmapNoEncontrado, CatalogoInvalido, DispositivoInvalido, OSError) as ex:
         return _error(ex)
-    lista = ordenes(nmap, d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp, tcp=not args.udp_only, udp=not args.tcp_only)
+    rapido = getattr(args, "fast", False)
+    # El SYN scan (-sS) es el que acelera de verdad contra equipos que filtran, pero necesita administrador (Npcap).
+    syn = rapido and es_administrador()
+    lista = ordenes(nmap, d.ip, d.ruta_tcp, d.ruta_udp, puertos_udp, tcp=not args.udp_only, udp=not args.tcp_only,
+                    rapido=rapido, sin_privilegios=not syn)
     if not lista:
         decir(t("cli.nothing_to_scan"))
         return 1
@@ -362,6 +366,8 @@ def _cmd_scan(args) -> int:
     aviso(t("cli.own_devices_only"))
     if any(p == "udp" for p, _, _ in lista) and not es_administrador():
         aviso(t("cli.udp_admin_warning"))
+    if rapido and not syn:
+        aviso(t("cli.fast_needs_admin"))
     if not args.yes and not confirmar(t("cli.confirm")):
         decir(t("cli.cancelled"))
         return 1
@@ -669,6 +675,7 @@ def _construir_parser() -> argparse.ArgumentParser:
             p.add_argument("--timeout", type=int, default=3600, help=t("opt.timeout"))
             p.add_argument("--vulners", action="store_true", help=t("opt.vulners"))
             p.add_argument("--credentials", action="store_true", help=t("opt.credentials"))
+            p.add_argument("--fast", action="store_true", help=t("opt.fast"))
 
     nuevo("help", "cmd.help")
     v = nuevo("validate", "cmd.validate")

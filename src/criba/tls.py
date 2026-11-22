@@ -142,7 +142,7 @@ def comando_tls(objetivo: str, puertos: frozenset[int], salida_xml: str) -> list
     """Enumera las versiones de TLS y los conjuntos de cifrado que acepta el servidor (solo negociaciones TLS; no
     envía peticiones a la aplicación). Conexión normal (`-sT --unprivileged`), igual que el escaneo TCP."""
     return ["nmap", "-sT", "--unprivileged", "-p", resumir_puertos(puertos), "--script", "ssl-enum-ciphers",
-            "-T3", "-oX", salida_xml, objetivo]
+            "-T3", "--stats-every", "15s", "-oX", salida_xml, objetivo]
 
 
 # ---------------------------------------------------------------- catálogo

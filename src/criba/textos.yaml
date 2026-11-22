@@ -300,6 +300,9 @@ cli.own_devices_only:
 cli.udp_admin_warning:
   es: "Aviso: el escaneo UDP necesita una consola de administrador; si falla, repítelo así."
   en: "Warning: the UDP scan needs an administrator console; if it fails, run it again that way."
+cli.fast_needs_admin:
+  es: "Aviso: --fast usará el connect scan porque no eres administrador. Contra un equipo que filtra puertos, abre la consola como administrador para que use el SYN scan (-sS), mucho más rápido."
+  en: "Warning: --fast will use the connect scan because you are not administrator. Against a device that filters ports, open the console as administrator so it uses the SYN scan (-sS), much faster."
 cli.banner_scan:
   es: "Análisis de {id}"
   en: "Analysis of {id}"
@@ -379,6 +382,9 @@ opt.nmap:
 opt.timeout:
   es: "Segundos máximos por escaneo"
   en: "Maximum seconds per scan"
+opt.fast:
+  es: "Escaneo TCP más rápido (-T4 y ritmo mínimo forzado), útil con dispositivos que filtran puertos; en LAN es seguro"
+  en: "Faster TCP scan (-T4 and a forced minimum rate), useful with devices that filter ports; safe on a LAN"
 opt.matrix:
   es: "Matriz YAML (por defecto, matriz/criba_matriz_v0.3.yaml)"
   en: "Matrix YAML file (default: matriz/criba_matriz_v0.3.yaml)"

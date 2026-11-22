@@ -137,11 +137,13 @@ def puertos_ssh_de(esc: Escaneo | None) -> frozenset[int]:
 
 
 def ordenes(nmap: str, ip: str, destino_tcp: Path, destino_udp: Path, puertos_udp: frozenset[int],
-            tcp: bool = True, udp: bool = True) -> list[tuple[str, list[str], Path]]:
-    """Lista de (protocolo, orden, destino final). El XML se escribe en destino + '.tmp'."""
+            tcp: bool = True, udp: bool = True, rapido: bool = False,
+            sin_privilegios: bool = True) -> list[tuple[str, list[str], Path]]:
+    """Lista de (protocolo, orden, destino final). El XML se escribe en destino + '.tmp'.
+    `rapido` y `sin_privilegios`: ver comando_tcp (SYN scan si sin_privilegios=False, para equipos que filtran)."""
     res: list[tuple[str, list[str], Path]] = []
     if tcp:
-        o = comando_tcp(ip, str(destino_tcp) + ".tmp")
+        o = comando_tcp(ip, str(destino_tcp) + ".tmp", rapido=rapido, sin_privilegios=sin_privilegios)
         o[0] = nmap
         res.append(("tcp", o, destino_tcp))
     if udp and puertos_udp:

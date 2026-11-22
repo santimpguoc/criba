@@ -204,14 +204,26 @@ def precondiciones_udp(udp: Escaneo | None, puertos_lista: frozenset[int]) -> di
 
 # ---------------------------------------------------------------- comandos recomendados
 
-def comando_tcp(objetivo: str, salida_xml: str, *, sin_privilegios: bool = True) -> list[str]:
-    """Escaneo TCP completo con detección de versiones. `-sT` no necesita privilegios; `-sS` sí (y Npcap en Windows)."""
+def comando_tcp(objetivo: str, salida_xml: str, *, sin_privilegios: bool = True, rapido: bool = False) -> list[str]:
+    """Escaneo TCP completo con detección de versiones. `-sT` no necesita privilegios; `-sS` sí (y Npcap en Windows).
+
+    `rapido` (opción --fast): para dispositivos que FILTRAN (descartan) puertos, un escaneo normal espera el timeout en
+    cada uno de los 65535 y tarda muchísimo. Con -T4 y un ritmo mínimo forzado (--min-rate), Nmap no se frena ante el
+    filtrado y acota el escaneo a unos minutos, cubriendo igual todos los puertos. En una LAN es seguro; sobre enlaces
+    lentos o con pérdidas podría perder algún puerto, por eso es opcional y no el comportamiento por defecto."""
     # --unprivileged: con -sT no hacen falta paquetes crudos; en Windows el descubrimiento de host con Npcap puede
     # no ver dispositivos en adaptador puente (probado con una VM de VirtualBox) y el host sale como caído.
     base = ["nmap", "-sT", "--unprivileged"] if sin_privilegios else ["nmap", "-sS"]
-    return base + ["-sV", "-p-", "-T3", "-oX", salida_xml, objetivo]
+    # En modo rápido, además de -T4 y el ritmo mínimo: -Pn (el dispositivo está registrado, se sabe que existe; evita
+    # que un host que filtra el descubrimiento salga como caído) y --max-retries 2 (menos reintentos por puerto sin
+    # respuesta). Contra un equipo que FILTRA, el connect scan (-sT) sigue limitado por el timeout de sockets del SO;
+    # el SYN scan (-sS, que elige sin_privilegios=False y requiere administrador) es el que de verdad lo acelera.
+    temporizacion = ["-Pn", "-T4", "--min-rate", "1000", "--max-retries", "2"] if rapido else ["-T3"]
+    # --stats-every: Nmap imprime el progreso (porcentaje y tiempo restante estimado) cada 15 s, para que un escaneo
+    # largo de todos los puertos no parezca colgado. No cambia el resultado ni el XML.
+    return base + ["-sV", "-p-"] + temporizacion + ["--stats-every", "15s", "-oX", salida_xml, objetivo]
 
 
 def comando_udp(objetivo: str, puertos: frozenset[int], salida_xml: str) -> list[str]:
     """Escaneo UDP de la lista de puertos. Requiere privilegios (y Npcap en Windows)."""
-    return ["nmap", "-sU", "-sV", "-p", resumir_puertos(puertos), "-T3", "-oX", salida_xml, objetivo]
+    return ["nmap", "-sU", "-sV", "-p", resumir_puertos(puertos), "-T3", "--stats-every", "15s", "-oX", salida_xml, objetivo]
