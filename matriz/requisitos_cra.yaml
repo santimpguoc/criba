@@ -1,0 +1,26 @@
+# Resumen de cada requisito del anexo I del Reglamento (UE) 2024/2847 (CRA) al que remite la matriz.
+# Fuente: PEC2 · Paso 1 · Análisis del anexo I (7/10/2026), columna "resumen propio".
+# AVISO: son resúmenes propios, NO el texto oficial. Antes de citar el anexo I literalmente en la memoria hay que
+# contrastar la redacción en español en EUR-Lex (pendiente, apartado 6 de ese análisis).
+# Formato: id -> resumen (castellano; igual que la matriz, no se traduce).
+CRA-I.2a: Comercialización sin vulnerabilidades aprovechables conocidas
+CRA-I.2b: Configuración segura por defecto y posibilidad de restablecer el estado original
+CRA-I.2c: Actualizaciones de seguridad, con actualización automática por defecto, aviso a los usuarios, posibilidad de aplazarlas y de desactivarlas
+CRA-I.2d: Protección frente al acceso no autorizado mediante autenticación y gestión de accesos, con informe de posibles accesos no autorizados
+CRA-I.2e: Confidencialidad de los datos almacenados, transmitidos o tratados, por ejemplo mediante cifrado
+CRA-I.2f: Integridad de datos, comandos, programas y configuración, con informe de corrupciones
+CRA-I.2g: Minimización de datos
+CRA-I.2h: Disponibilidad de las funciones esenciales y resiliencia ante denegación de servicio
+CRA-I.2i: Minimizar el impacto negativo del producto sobre la disponibilidad de otros servicios o redes
+CRA-I.2j: Limitación de las superficies de ataque, incluidas las interfaces externas
+CRA-I.2k: Reducción del impacto de un incidente mediante mecanismos de mitigación de la explotación
+CRA-I.2l: Registro y monitorización de la actividad interna relevante, con posibilidad de desactivarlos
+CRA-I.2m: Borrado seguro y permanente de datos y ajustes por parte del usuario
+CRA-II.1: Identificar y documentar vulnerabilidades y componentes, incluida una lista de materiales de software (SBOM) en formato de uso común y legible por máquina
+CRA-II.2: Corregir las vulnerabilidades sin demora y, cuando sea técnicamente viable, separar las actualizaciones de seguridad de las de funcionalidad
+CRA-II.3: Realizar pruebas y revisiones de seguridad eficaces y periódicas
+CRA-II.4: Divulgar información sobre vulnerabilidades corregidas una vez disponible la actualización
+CRA-II.5: Establecer y aplicar una política de divulgación coordinada de vulnerabilidades
+CRA-II.6: Facilitar el intercambio de información sobre vulnerabilidades, con una dirección de contacto para notificarlas
+CRA-II.7: Mecanismos de distribución segura de actualizaciones, automáticos cuando proceda
+CRA-II.8: Difundir las actualizaciones sin demora, gratuitamente y con avisos informativos

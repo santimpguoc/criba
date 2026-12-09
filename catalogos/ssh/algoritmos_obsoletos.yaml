@@ -1,0 +1,38 @@
+# Catálogo de algoritmos SSH obsoletos (control CRIBA-C11).
+# Los nombres son los que informa el script `ssh2-enum-algos` de Nmap. Cada entrada es un patrón de tipo shell
+# (`*`, `?`) que se compara en minúsculas con el nombre completo del algoritmo.
+#
+# BORRADOR: la lista NO está contrastada con una fuente citable. Se ha armado con el conocimiento general de los
+# algoritmos que OpenSSH y las guías públicas consideran retirados o desaconsejados. Hay que sustituirla por una
+# fuente concreta y versionada antes de citar resultados en la memoria.
+#
+# DECISIONES PENDIENTES (consultar con el director):
+#   - hmac-sha1 y umac-64 NO están en la lista: OpenSSH 9.6 los ofrece por defecto y marcarlos haría no_cumple una
+#     instalación por defecto. Hay que decidir si cuentan como obsoletos.
+#   - La compresión no se evalúa.
+#   - "ssh-rsa" se refiere a la firma con SHA-1; "rsa-sha2-256" y "rsa-sha2-512" no coinciden con él.
+nombre: algoritmos_ssh_obsoletos
+version: "0.1-borrador"
+fecha: "2026-11-10"
+estado: borrador
+fuente: "Pendiente de decidir. Sin contrastar con una fuente citable."
+algoritmos:
+  kex_algorithms:
+    - diffie-hellman-group1-sha1
+    - diffie-hellman-group14-sha1
+    - diffie-hellman-group-exchange-sha1
+  server_host_key_algorithms:
+    - ssh-dss
+    - ssh-dss-cert-v01@openssh.com
+    - ssh-rsa
+    - ssh-rsa-cert-v01@openssh.com
+  encryption_algorithms:
+    - "*-cbc"
+    - "rijndael-cbc@*"
+    - "arcfour*"
+    - none
+  mac_algorithms:
+    - "hmac-md5*"
+    - "hmac-sha1-96*"
+    - "hmac-ripemd160*"
+    - none

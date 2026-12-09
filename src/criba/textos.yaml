@@ -1,0 +1,873 @@
+# Textos de CRIBA para el usuario, en varios idiomas (es, en).
+# Cada clave debe tener todos los idiomas y los mismos marcadores {nombre}; las pruebas lo comprueban.
+# Para añadir un idioma: añadirlo a IDIOMAS en i18n.py y traducir cada clave.
+# No se traducen: la matriz (matriz/*.yaml, está en castellano), los catálogos, los identificadores de evidencia
+# ni los mensajes técnicos del validador de matriz y de catálogos.
+
+help.text:
+  es: |
+    CRIBA - Cumplimiento Regulatorio IoT Basado en Auditoría
+
+    Evalúa un dispositivo IoT propio frente a 22 controles del Reglamento (UE) 2024/2847 (CRA).
+    Es una evaluación técnica preliminar: no sustituye a una evaluación de conformidad.
+
+    REQUISITOS
+      - Python 3.10 o superior y PyYAML (pip install pyyaml).
+      - Nmap instalado (https://nmap.org/download). En Windows, instala también Npcap.
+      - Para el escaneo UDP en Windows, abre la consola como administrador.
+      - Usa CRIBA solo con dispositivos tuyos o con autorización, en una red de pruebas.
+
+    LO MÁS HABITUAL (tres pasos)
+      1. python -m criba new-device camara-01 --ip 192.168.1.20 --name "Mi cámara" --model MJSXJ10CM
+      2. python -m criba analyze camara-01
+      3. Abre dispositivos/camara-01/informe.html
+
+    ÓRDENES
+      help                  Muestra este texto.
+      new-device            Registra un dispositivo (id, IP privada, nombre, fabricante, modelo, firmware, notas).
+      device list|show|set|remove   Lista, muestra, edita o elimina dispositivos registrados.
+      scan ID               Ejecuta Nmap (TCP y UDP) contra el dispositivo y guarda los resultados.
+      report ID             Genera informe.json e informe.html con lo que haya (escaneos y aportaciones).
+      analyze ID            Escanea y genera el informe, todo seguido.
+      capture ID            Lee un .pcap/.pcapng que grabaste (Wireshark) y extrae destinos y cifrado (C13 y C18).
+      commands ID           Muestra las órdenes de Nmap equivalentes, sin ejecutarlas.
+      evaluate              Evaluación rápida de controles sobre XML de Nmap (uso avanzado).
+      validate MATRIZ       Comprueba que un fichero de matriz es correcto.
+      vulns status|update   Copia local de la base de vulnerabilidades NVD: fecha, estado y descarga.
+      config                Consulta o cambia la configuración (por ejemplo, el idioma).
+
+    OPCIONES COMUNES
+      --yes                 No pide confirmación antes de escanear.
+      --tcp-only, --udp-only  Limita el escaneo a uno de los dos protocolos.
+      --nmap RUTA           Ruta a nmap.exe si CRIBA no lo encuentra.
+      --timeout SEGUNDOS    Tiempo máximo por escaneo (3600 por defecto).
+
+    IDIOMA
+      python -m criba config set language en     (idiomas disponibles: es, en)
+      python -m criba config list                (muestra la configuración y dónde se guarda)
+      Las órdenes siempre están en inglés; los textos de ayuda y los mensajes, en el idioma configurado.
+      La matriz de controles y las evidencias registradas están en castellano.
+
+    ID es el identificador del dispositivo (carpeta dentro de dispositivos/).
+    Lo que aporte el fabricante (documentación, observaciones) se anota en
+    dispositivos/ID/aportaciones.yaml. Lista completa de órdenes: COMANDOS.md.
+  en: |
+    CRIBA - Cumplimiento Regulatorio IoT Basado en Auditoría (Audit-Based IoT Regulatory Compliance)
+
+    Assesses your own IoT device against 22 controls of Regulation (EU) 2024/2847 (CRA).
+    It is a preliminary technical assessment: it does not replace a conformity assessment.
+
+    REQUIREMENTS
+      - Python 3.10 or later and PyYAML (pip install pyyaml).
+      - Nmap installed (https://nmap.org/download). On Windows, also install Npcap.
+      - For the UDP scan on Windows, open the console as administrator.
+      - Use CRIBA only on devices you own or are authorised to test, on a test network.
+
+    THE USUAL WAY (three steps)
+      1. python -m criba new-device camera-01 --ip 192.168.1.20 --name "My camera" --model MJSXJ10CM
+      2. python -m criba analyze camera-01
+      3. Open dispositivos/camera-01/informe.html
+
+    COMMANDS
+      help                  Shows this text.
+      new-device            Registers a device (id, private IP, name, manufacturer, model, firmware, notes).
+      device list|show|set|remove   Lists, shows, edits or removes registered devices.
+      scan ID               Runs Nmap (TCP and UDP) against the device and saves the results.
+      report ID             Builds informe.json and informe.html from what is available (scans and supplied evidence).
+      analyze ID            Scans and builds the report, in one go.
+      capture ID            Reads a .pcap/.pcapng you recorded (Wireshark) and extracts destinations and encryption (C13 and C18).
+      commands ID           Prints the equivalent Nmap commands without running them.
+      evaluate              Quick control evaluation from Nmap XML (advanced use).
+      validate MATRIX       Checks that a matrix file is correct.
+      vulns status|update   Local copy of the NVD vulnerability database: date, state and download.
+      config                Shows or changes the settings (for example, the language).
+
+    COMMON OPTIONS
+      --yes                 Do not ask for confirmation before scanning.
+      --tcp-only, --udp-only  Limit the scan to one of the two protocols.
+      --nmap PATH           Path to nmap.exe if CRIBA cannot find it.
+      --timeout SECONDS     Maximum time per scan (3600 by default).
+
+    LANGUAGE
+      python -m criba config set language es     (available languages: es, en)
+      python -m criba config list                (shows the settings and where they are stored)
+      Commands are always in English; help texts and messages use the configured language.
+      The control matrix and the recorded evidence are in Spanish.
+
+    ID is the device identifier (a folder inside dispositivos/).
+    Whatever the manufacturer supplies (documentation, observations) is recorded in
+    dispositivos/ID/aportaciones.yaml. Full list of commands: COMANDOS.md.
+
+cli.unknown_command:
+  es: "Orden u opción no reconocida. Prueba: python -m criba help"
+  en: "Unknown command or option. Try: python -m criba help"
+cli.error:
+  es: "Error: {msg}"
+  en: "Error: {msg}"
+cli.matrix_invalid_n:
+  es: "Matriz no válida ({n} errores):"
+  en: "Invalid matrix ({n} errors):"
+cli.matrix_invalid:
+  es: "Matriz no válida:"
+  en: "Invalid matrix:"
+cli.matrix_valid:
+  es: "Matriz {version} válida: {controles} controles, {precondiciones} precondiciones"
+  en: "Matrix {version} is valid: {controles} controls, {precondiciones} preconditions"
+cli.device_not_found:
+  es: "No encuentro el dispositivo '{nombre}'. Créalo con: python -m criba new-device"
+  en: "Device '{nombre}' not found. Create it with: python -m criba new-device"
+cli.commands_header:
+  es: |
+    # Ejecutar solo contra un dispositivo propio, en una red de pruebas.
+    # Nmap debe estar instalado. En Windows, el escaneo UDP necesita Npcap y una consola de administrador.
+  en: |
+    # Run only against a device you own, on a test network.
+    # Nmap must be installed. On Windows, the UDP scan needs Npcap and an administrator console.
+cli.nothing_to_scan:
+  es: "Nada que escanear con esas opciones."
+  en: "Nothing to scan with those options."
+cli.will_run_ssh:
+  es: "Si hay SSH: algoritmos que ofrece el servidor (Nmap ssh2-enum-algos y sshv1)"
+  en: "If there is SSH: algorithms offered by the server (Nmap ssh2-enum-algos and sshv1)"
+cli.ssh_not_detected:
+  es: "No se ha detectado SSH en el escaneo TCP: no se listan algoritmos SSH."
+  en: "No SSH detected in the TCP scan: SSH algorithms are not listed."
+cli.commands_ssh:
+  es: "# Escaneo SSH: solo se lanza si el TCP detecta SSH (puertos tomados de tcp.xml; 22 por defecto)"
+  en: "# SSH scan: only run if the TCP scan detects SSH (ports taken from tcp.xml; 22 by default)"
+cli.will_run_mqtt:
+  es: "Si hay MQTT: conexión anónima y suscripción de prueba a '#' (no publica ni guarda mensajes)"
+  en: "If there is MQTT: anonymous connection and test subscription to '#' (publishes and stores nothing)"
+cli.mqtt_not_detected:
+  es: "No se ha detectado MQTT en el escaneo TCP: no se prueba la conexión anónima."
+  en: "No MQTT detected in the TCP scan: the anonymous connection is not tested."
+cli.mqtt_port:
+  es: "{puerto}/tcp: {resultado} (CONNACK: {connack}; suscripción: {suscripcion})"
+  en: "{puerto}/tcp: {resultado} (CONNACK: {connack}; subscription: {suscripcion})"
+cli.commands_mqtt:
+  es: "# Sondeo MQTT: lo hace CRIBA sin Nmap (scan o analyze), solo si el TCP detecta MQTT"
+  en: "# MQTT probe: done by CRIBA itself, without Nmap (scan or analyze), only if the TCP scan detects MQTT"
+cli.will_run_http:
+  es: "Si hay web: rutas de administración sin autenticar (solo GET; no guarda contenido)"
+  en: "If there is web: administration paths without authentication (GET only; stores no content)"
+cli.http_not_detected:
+  es: "No se ha detectado interfaz web en el escaneo TCP: no se prueban rutas de administración."
+  en: "No web interface detected in the TCP scan: administration paths are not tested."
+cli.http_no_catalog:
+  es: "Falta la lista de rutas de administración (catalogos/http/rutas_admin.yaml): no se prueban."
+  en: "The list of administration paths is missing (catalogos/http/rutas_admin.yaml): they are not tested."
+cli.http_port:
+  es: "{puerto}/tcp: {rutas} rutas probadas; piden autenticación: {protegidas}; accesibles sin autenticar: {accesibles}; sin respuesta: {sin_respuesta}"
+  en: "{puerto}/tcp: {rutas} paths tested; requiring authentication: {protegidas}; accessible without authentication: {accesibles}; no response: {sin_respuesta}"
+cli.commands_http:
+  es: "# Sondeo de rutas de administración: lo hace CRIBA sin Nmap (scan o analyze), solo si el TCP detecta interfaz web"
+  en: "# Administration path probe: done by CRIBA itself, without Nmap (scan or analyze), only if the TCP scan detects a web interface"
+opt.http:
+  es: "http.json del sondeo de rutas de administración"
+  en: "http.json of the administration path probe"
+cli.will_run_tls:
+  es: "Si hay web con TLS: versiones y cifrados que acepta (Nmap ssl-enum-ciphers)"
+  en: "If there is web with TLS: versions and ciphers it accepts (Nmap ssl-enum-ciphers)"
+cli.tls_not_detected:
+  es: "No se ha detectado interfaz web con TLS en el escaneo TCP: no se lanza el escaneo TLS."
+  en: "No web interface with TLS detected in the TCP scan: the TLS scan is not run."
+cli.commands_tls:
+  es: "# Escaneo TLS (solo si el TCP detecta interfaz web con TLS; puertos tomados de tcp.xml o 443 por defecto)"
+  en: "# TLS scan (only if the TCP scan detects a web interface with TLS; ports taken from tcp.xml, or 443 by default)"
+opt.tls:
+  es: "XML de Nmap del escaneo TLS (ssl-enum-ciphers)"
+  en: "Nmap XML of the TLS scan (ssl-enum-ciphers)"
+cli.will_run_banners:
+  es: "En los puertos abiertos: banners y cabeceras web (Nmap banner y http-headers)"
+  en: "On open ports: banners and web headers (Nmap banner and http-headers)"
+cli.commands_banners:
+  es: "# Captura de banners (puertos TCP abiertos tomados de tcp.xml, o 22 y 80 por defecto)"
+  en: "# Banner capture (open TCP ports taken from tcp.xml, or 22 and 80 by default)"
+opt.banners:
+  es: "XML de Nmap de la captura de banners (banner, http-headers)"
+  en: "Nmap XML of the banner capture (banner, http-headers)"
+cli.vulns_missing:
+  es: "Aviso: no hay copia local de la NVD ({ruta}); C07 (versiones vulnerables) queda sin evidencia. Descárgala con: python -m criba vulns update"
+  en: "Warning: there is no local copy of the NVD ({ruta}); C07 (vulnerable versions) has no evidence. Download it with: python -m criba vulns update"
+cli.vulns_old:
+  es: "Aviso: la copia local de la NVD es del {fecha} (hace {dias} días; se admiten {maximo}). Actualízala con: python -m criba vulns update"
+  en: "Warning: the local copy of the NVD is from {fecha} ({dias} days ago; {maximo} are allowed). Update it with: python -m criba vulns update"
+opt.credentials:
+  es: "Prueba intrusiva de credenciales por defecto (C03): intenta iniciar sesión con una lista corta de pares conocidos"
+  en: "Intrusive default-credentials test (C03): tries to log in with a short list of well-known pairs"
+opt.credentials_json:
+  es: "credenciales.json de la prueba de credenciales por defecto (C03)"
+  en: "credenciales.json of the default-credentials test (C03)"
+cli.credentials_warning:
+  es: "Prueba INTRUSIVA de credenciales por defecto (C03).\nCRIBA intentará iniciar sesión de verdad en SSH y FTP con una lista corta de pares usuario/contraseña muy conocidos, un intento por par y con pausa. Puede quedar registrado en el dispositivo y disparar bloqueos de cuenta.\nÚsala solo en dispositivos propios de pruebas y con autorización."
+  en: "INTRUSIVE default-credentials test (C03).\nCRIBA will actually try to log in to SSH and FTP with a short list of well-known user/password pairs, one attempt per pair and with a pause. It may be logged on the device and trigger account lockouts.\nUse it only on your own test devices and with authorisation."
+cli.credentials_no_services:
+  es: "No hay servicios con autenticación conocida (SSH o FTP): no se prueba C03."
+  en: "There are no services with known authentication (SSH or FTP): C03 is not tested."
+cli.credentials_no_catalog:
+  es: "Falta la lista de credenciales (catalogos/credenciales/pares_comunes.yaml): no se prueba C03."
+  en: "The credentials list is missing (catalogos/credenciales/pares_comunes.yaml): C03 is not tested."
+cli.credentials_port:
+  es: "{puerto}/tcp ({servicio}): {estado}; pares probados: {probados}; aceptados: {aceptados}"
+  en: "{puerto}/tcp ({servicio}): {estado}; pairs tried: {probados}; accepted: {aceptados}"
+opt.domain:
+  es: "Dominio del fabricante (para C08: búsqueda de security.txt)"
+  en: "Manufacturer domain (for C08: security.txt lookup)"
+opt.security_txt_json:
+  es: "security_txt.json de la comprobación de C08"
+  en: "security_txt.json of the C08 check"
+cli.plan_security_txt:
+  es: "security.txt del fabricante en {dominio} (C08; solo pide un fichero público, no envía nada del dispositivo)"
+  en: "manufacturer security.txt at {dominio} (C08; only requests a public file, sends nothing about the device)"
+cli.security_txt_result:
+  es: "{dominio}: {resultado}; contacto publicado: {contacto}"
+  en: "{dominio}: {resultado}; contact published: {contacto}"
+cmd.capture:
+  es: "Lee una captura de tráfico (.pcap/.pcapng) aportada por el operador y extrae sus metadatos (C13 y C18)"
+  en: "Reads a traffic capture (.pcap/.pcapng) provided by the operator and extracts its metadata (C13 and C18)"
+opt.pcap:
+  es: "Fichero de captura a leer (si no, se busca uno en la carpeta del dispositivo)"
+  en: "Capture file to read (otherwise one is looked for in the device folder)"
+opt.capture_json:
+  es: "captura.json con los metadatos de la captura de tráfico (C13 y C18)"
+  en: "captura.json with the traffic capture metadata (C13 and C18)"
+cli.banner_capture:
+  es: "Captura de {id}"
+  en: "Capture of {id}"
+cli.capture_header:
+  es: "Lectura de la captura de tráfico (solo metadatos, nunca contenido)"
+  en: "Reading the traffic capture (metadata only, never content)"
+cli.capture_no_pcap:
+  es: "No hay ningún .pcap o .pcapng en {ruta}. Graba el tráfico con Wireshark y deja el fichero ahí, o indícalo con --pcap."
+  en: "There is no .pcap or .pcapng in {ruta}. Capture the traffic with Wireshark and leave the file there, or point to it with --pcap."
+cli.capture_not_found:
+  es: "No se encuentra el fichero de captura: {ruta}"
+  en: "Capture file not found: {ruta}"
+cli.capture_error:
+  es: "No se pudo leer la captura {ruta}: {msg}"
+  en: "The capture {ruta} could not be read: {msg}"
+cli.capture_result:
+  es: "{fichero}: {leidos} paquetes leídos, {propios} del dispositivo; {destinos} destinos ({publicos} públicos)"
+  en: "{fichero}: {leidos} packets read, {propios} from the device; {destinos} destinations ({publicos} public)"
+cli.capture_flow:
+  es: "  {destino}:{puerto}/{protocolo} - {cifrado}"
+  en: "  {destino}:{puerto}/{protocolo} - {cifrado}"
+cli.cifrado_cifrado:
+  es: "cifrado"
+  en: "encrypted"
+cli.cifrado_en_claro:
+  es: "en claro"
+  en: "cleartext"
+cli.cifrado_indeterminado:
+  es: "sin determinar"
+  en: "undetermined"
+cli.yes:
+  es: "sí"
+  en: "yes"
+cli.no:
+  es: "no"
+  en: "no"
+opt.vulners:
+  es: "Compara también C07 en línea con vulners.com (envía fabricante, producto y versión de cada servicio)"
+  en: "Also compares C07 online with vulners.com (sends vendor, product and version of each service)"
+opt.vulners_xml:
+  es: "XML de Nmap del script vulners (comparación en línea de C07)"
+  en: "Nmap XML of the vulners script (online comparison for C07)"
+cli.vulners_warning:
+  es: "Comparación en línea de C07 (opcional).\nEl script vulners de Nmap enviará a vulners.com el fabricante, el producto y la versión de cada servicio identificado. Nada más del dispositivo.\nEl estado de C07 lo sigue decidiendo la copia local de la NVD."
+  en: "Online comparison for C07 (optional).\nThe Nmap vulners script will send vulners.com the vendor, product and version of each identified service. Nothing else about the device.\nThe C07 state is still decided by the local copy of the NVD."
+cli.ask_vulners:
+  es: "¿Hacer también la comparación en línea? [s/N] "
+  en: "Also run the online comparison? [y/N] "
+cli.vulners_no_versions:
+  es: "No hay servicios con versión identificada: no se hace la comparación en línea."
+  en: "There are no services with an identified version: the online comparison is not run."
+cli.vulners_failed:
+  es: "Aviso: la comparación en línea con vulners.com ha fallado ({msg}); el informe se genera igual."
+  en: "Warning: the online comparison with vulners.com failed ({msg}); the report is generated anyway."
+cli.commands_vulners:
+  es: "# Opcional, en línea: comparación de C07 con vulners.com (envía fabricante, producto y versión de cada servicio)"
+  en: "# Optional, online: C07 comparison with vulners.com (sends vendor, product and version of each service)"
+opt.mqtt:
+  es: "mqtt.json del sondeo MQTT"
+  en: "mqtt.json of the MQTT probe"
+opt.ssh:
+  es: "XML (-oX) del escaneo SSH"
+  en: "XML (-oX) of the SSH scan"
+cli.own_devices_only:
+  es: "Úsalo solo con dispositivos tuyos o con autorización, en una red de pruebas."
+  en: "Use it only on devices you own or are authorised to test, on a test network."
+cli.udp_admin_warning:
+  es: "Aviso: el escaneo UDP necesita una consola de administrador; si falla, repítelo así."
+  en: "Warning: the UDP scan needs an administrator console; if it fails, run it again that way."
+cli.fast_needs_admin:
+  es: "Aviso: --fast usará el connect scan porque no eres administrador. Contra un equipo que filtra puertos, abre la consola como administrador para que use el SYN scan (-sS), mucho más rápido."
+  en: "Warning: --fast will use the connect scan because you are not administrator. Against a device that filters ports, open the console as administrator so it uses the SYN scan (-sS), much faster."
+cli.banner_scan:
+  es: "Análisis de {id}"
+  en: "Analysis of {id}"
+cli.device_detail:
+  es: "{nombre} - IP {ip}"
+  en: "{nombre} - IP {ip}"
+cli.plan_header:
+  es: "Se va a hacer contra este dispositivo:"
+  en: "This will be done against this device:"
+cli.plan_tcp:
+  es: "Nmap TCP: todos los puertos y versión de cada servicio"
+  en: "Nmap TCP: all ports and the version of each service"
+cli.plan_udp:
+  es: "Nmap UDP: puertos habituales de servicios IoT"
+  en: "Nmap UDP: usual ports of IoT services"
+cli.report_title:
+  es: "Informe generado"
+  en: "Report generated"
+cli.confirm:
+  es: "¿Continuar? [s/N] "
+  en: "Continue? [y/N] "
+cli.cancelled:
+  es: "Cancelado."
+  en: "Cancelled."
+cli.scan_header:
+  es: "Escaneo {proto}"
+  en: "{proto} scan"
+cli.saved:
+  es: "Guardado {ruta}"
+  en: "Saved {ruta}"
+cli.scan_error:
+  es: "Error en el escaneo {proto}: {msg}"
+  en: "Error in the {proto} scan: {msg}"
+cli.report_done:
+  es: "Informe en {ruta}: {n}/{total} controles evaluados"
+  en: "Report in {ruta}: {n}/{total} controls evaluated"
+cli.open_hint:
+  es: "Ábrelo con el navegador: {ruta}"
+  en: "Open it in your browser: {ruta}"
+cli.no_report:
+  es: "No se genera el informe porque el escaneo no terminó bien."
+  en: "The report is not generated because the scan did not finish correctly."
+cli.device_created:
+  es: "Creado {ruta}. Rellena {aportaciones} cuando tengas documentación del fabricante."
+  en: "Created {ruta}. Fill in {aportaciones} when you have the manufacturer's documentation."
+cli.config_set:
+  es: "{clave} = {valor} (guardado en {ruta})"
+  en: "{clave} = {valor} (saved in {ruta})"
+cli.config_unknown_key:
+  es: "Clave de configuración desconocida: '{clave}'. Disponibles: {claves}"
+  en: "Unknown setting: '{clave}'. Available: {claves}"
+cli.config_bad_value:
+  es: "Valor no válido para '{clave}': '{valor}'. Valores permitidos: {valores}"
+  en: "Invalid value for '{clave}': '{valor}'. Allowed values: {valores}"
+cli.config_broken:
+  es: "Aviso: no se pudo leer la configuración ({msg}); se usan los valores por defecto."
+  en: "Warning: the configuration could not be read ({msg}); defaults are used."
+cli.config_path:
+  es: "Fichero de configuración: {ruta}"
+  en: "Configuration file: {ruta}"
+cli.config_list_line:
+  es: "{clave} = {valor}   (valores: {valores})"
+  en: "{clave} = {valor}   (values: {valores})"
+
+opt.yes:
+  es: "No pedir confirmación"
+  en: "Do not ask for confirmation"
+opt.tcp_only:
+  es: "Solo escaneo TCP"
+  en: "TCP scan only"
+opt.udp_only:
+  es: "Solo escaneo UDP"
+  en: "UDP scan only"
+opt.nmap:
+  es: "Ruta a nmap.exe si no está en el PATH"
+  en: "Path to nmap.exe if it is not in the PATH"
+opt.timeout:
+  es: "Segundos máximos por escaneo"
+  en: "Maximum seconds per scan"
+opt.fast:
+  es: "Escaneo TCP más rápido (-T4 y ritmo mínimo forzado), útil con dispositivos que filtran puertos; en LAN es seguro"
+  en: "Faster TCP scan (-T4 and a forced minimum rate), useful with devices that filter ports; safe on a LAN"
+opt.matrix:
+  es: "Matriz YAML (por defecto, matriz/criba_matriz_v0.3.yaml)"
+  en: "Matrix YAML file (default: matriz/criba_matriz_v0.3.yaml)"
+opt.catalogs:
+  es: "Carpeta de catálogos (por defecto, catalogos/)"
+  en: "Catalogues folder (default: catalogos/)"
+opt.output:
+  es: "Carpeta de salida (por defecto, la del dispositivo)"
+  en: "Output folder (default: the device folder)"
+opt.control:
+  es: "Id de control; repetible. Por defecto, todos los implementados"
+  en: "Control id; repeatable. Default: all implemented"
+opt.ip:
+  es: "IP privada del dispositivo"
+  en: "Private IP of the device"
+opt.name:
+  es: "Nombre del dispositivo"
+  en: "Device name"
+opt.type:
+  es: "Tipo de dispositivo (etiqueta libre)"
+  en: "Device type (free label)"
+opt.root:
+  es: "Carpeta donde se crean los dispositivos"
+  en: "Folder where devices are created"
+opt.tcp:
+  es: "XML (-oX) del escaneo TCP"
+  en: "XML (-oX) of the TCP scan"
+opt.udp:
+  es: "XML (-oX) del escaneo UDP"
+  en: "XML (-oX) of the UDP scan"
+
+cmd.help:
+  es: "Muestra la ayuda"
+  en: "Shows the help"
+cmd.validate:
+  es: "Comprueba un fichero de matriz"
+  en: "Checks a matrix file"
+cmd.evaluate:
+  es: "Evalúa controles sobre XML de Nmap (uso avanzado)"
+  en: "Evaluates controls from Nmap XML (advanced use)"
+cmd.commands:
+  es: "Muestra las órdenes de Nmap sin ejecutarlas"
+  en: "Prints the Nmap commands without running them"
+cmd.scan:
+  es: "Ejecuta Nmap contra un dispositivo registrado"
+  en: "Runs Nmap against a registered device"
+cmd.analyze:
+  es: "Escanea y genera el informe"
+  en: "Scans and builds the report"
+cmd.report:
+  es: "Genera informe.json e informe.html"
+  en: "Builds informe.json and informe.html"
+cmd.new_device:
+  es: "Registra un dispositivo"
+  en: "Registers a device"
+cmd.vulns:
+  es: "Copia local de la base de vulnerabilidades NVD"
+  en: "Local copy of the NVD vulnerability database"
+cmd.vulns_status:
+  es: "Muestra la fecha y el estado de la copia local"
+  en: "Shows the date and state of the local copy"
+cmd.vulns_update:
+  es: "Descarga o actualiza la copia local desde la NVD"
+  en: "Downloads or updates the local copy from the NVD"
+opt.db:
+  es: "Fichero de la base local (por defecto, la variable CRIBA_NVD o vulnerabilidades/nvd.sqlite)"
+  en: "Local database file (default: the CRIBA_NVD variable or vulnerabilidades/nvd.sqlite)"
+opt.check:
+  es: "Pregunta a la NVD cuántas entradas han cambiado desde la última actualización"
+  en: "Asks the NVD how many entries have changed since the last update"
+vulns.banner_update:
+  es: "Copia local de la NVD: actualización"
+  en: "Local copy of the NVD: update"
+vulns.banner_check:
+  es: "Copia local de la NVD: comprobar novedades"
+  en: "Local copy of the NVD: check for changes"
+vulns.none:
+  es: "No hay copia local de la NVD en {ruta}. Descárgala con: python -m criba vulns update"
+  en: "There is no local copy of the NVD at {ruta}. Download it with: python -m criba vulns update"
+vulns.path:
+  es: "Base local: {ruta} ({tamano} MB)"
+  en: "Local database: {ruta} ({tamano} MB)"
+vulns.date:
+  es: "Última actualización: {fecha} (hace {dias} días)"
+  en: "Last update: {fecha} ({dias} days ago)"
+vulns.no_date:
+  es: "Última actualización: ninguna completa todavía"
+  en: "Last update: none completed yet"
+vulns.counts:
+  es: "Contenido: {cves} vulnerabilidades, {criterios} criterios de producto afectado"
+  en: "Contents: {cves} vulnerabilities, {criterios} affected-product criteria"
+vulns.partial:
+  es: "Hay una descarga completa a medias. Reanúdala con: python -m criba vulns update"
+  en: "A full download is unfinished. Resume it with: python -m criba vulns update"
+vulns.will_connect:
+  es: "CRIBA se conectará a services.nvd.nist.gov (NIST, EE. UU.). No envía ningún dato de tus dispositivos: solo pide el catálogo."
+  en: "CRIBA will connect to services.nvd.nist.gov (NIST, USA). It sends no data about your devices: it only requests the catalogue."
+vulns.will_full:
+  es: "Primera descarga: toda la NVD, unas 200 peticiones con {pausa} s de pausa entre ellas. Puede tardar bastantes minutos y se puede reanudar si se corta."
+  en: "First download: the whole NVD, about 200 requests with a {pausa} s pause between them. It can take quite a few minutes and can be resumed if interrupted."
+vulns.will_resume:
+  es: "Se reanudará la descarga completa que quedó a medias ({pausa} s de pausa entre peticiones)."
+  en: "The unfinished full download will be resumed ({pausa} s pause between requests)."
+vulns.will_incremental:
+  es: "Se descargará solo lo añadido o modificado desde {fecha}."
+  en: "Only what was added or modified since {fecha} will be downloaded."
+vulns.api_key:
+  es: "Se usará la clave de API de la variable CRIBA_NVD_API_KEY."
+  en: "The API key in the CRIBA_NVD_API_KEY variable will be used."
+vulns.progress:
+  es: "  {hechas} de {total}"
+  en: "  {hechas} of {total}"
+vulns.done:
+  es: "Copia local al día hasta {fecha}: {n} entradas guardadas en {peticiones} peticiones."
+  en: "Local copy up to date as of {fecha}: {n} entries stored in {peticiones} requests."
+vulns.interrupted:
+  es: "Descarga interrumpida ({msg}). Lo descargado se conserva; vuelve a lanzar la orden para continuar."
+  en: "Download interrupted ({msg}). What was downloaded is kept; run the command again to continue."
+vulns.changes:
+  es: "La NVD tiene {n} entradas nuevas o modificadas desde tu última actualización."
+  en: "The NVD has {n} new or modified entries since your last update."
+vulns.no_changes:
+  es: "La copia local está al día."
+  en: "The local copy is up to date."
+cmd.config:
+  es: "Consulta o cambia la configuración"
+  en: "Shows or changes the settings"
+cmd.config_list:
+  es: "Muestra toda la configuración"
+  en: "Shows all settings"
+cmd.config_get:
+  es: "Muestra el valor de una clave"
+  en: "Shows the value of a setting"
+cmd.config_set:
+  es: "Cambia y guarda el valor de una clave"
+  en: "Changes and saves the value of a setting"
+cmd.config_path:
+  es: "Muestra dónde se guarda la configuración"
+  en: "Shows where the settings are stored"
+
+nmap.notice:
+  es: "CRIBA necesita Nmap instalado (https://nmap.org/download). En Windows, instala también Npcap."
+  en: "CRIBA needs Nmap installed (https://nmap.org/download). On Windows, also install Npcap."
+nmap.path_not_found:
+  es: "No existe {ruta}. {aviso}"
+  en: "{ruta} does not exist. {aviso}"
+nmap.not_found:
+  es: "No se encuentra Nmap. {aviso}"
+  en: "Nmap was not found. {aviso}"
+run.timeout:
+  es: "Nmap superó el tiempo máximo ({segundos} s) y se canceló"
+  en: "Nmap exceeded the time limit ({segundos} s) and was cancelled"
+run.launch_failed:
+  es: "No se pudo lanzar Nmap: {msg}"
+  en: "Nmap could not be started: {msg}"
+run.exit_error:
+  es: "Nmap terminó con error (código {codigo})"
+  en: "Nmap finished with an error (code {codigo})"
+run.no_xml:
+  es: "Nmap no generó el fichero XML"
+  en: "Nmap did not produce the XML file"
+run.invalid_xml:
+  es: "El XML generado no es válido: {msg}"
+  en: "The generated XML is not valid: {msg}"
+cli.host_down:
+  es: "Aviso: Nmap no ha encontrado el dispositivo en el escaneo {proto} (host caído). Comprueba la IP y que esté encendido y en la misma red; sin respuesta no hay evidencia."
+  en: "Warning: Nmap did not find the device in the {proto} scan (host down). Check the IP, that it is on and on the same network; without a response there is no evidence."
+run.incomplete:
+  es: "El escaneo no terminó correctamente; no se guarda"
+  en: "The scan did not finish correctly; it is not saved"
+
+dev.bad_ip:
+  es: "IP no válida: '{ip}'"
+  en: "Invalid IP: '{ip}'"
+dev.not_private:
+  es: "{ip} no es una IP privada; CRIBA solo se usa en redes de pruebas propias"
+  en: "{ip} is not a private IP; CRIBA is only used on your own test networks"
+dev.bad_id:
+  es: "El id debe tener 1-40 caracteres: minúsculas, números, '-' o '_' (sin espacios)"
+  en: "The id must have 1-40 characters: lowercase letters, digits, '-' or '_' (no spaces)"
+dev.exists:
+  es: "Ya existe {ruta}"
+  en: "{ruta} already exists"
+dev.missing:
+  es: "Falta {ruta}"
+  en: "{ruta} is missing"
+dev.yaml_invalid:
+  es: "{ruta}: YAML no válido ({msg})"
+  en: "{ruta}: invalid YAML ({msg})"
+dev.no_id:
+  es: "{ruta}: falta un 'id' válido"
+  en: "{ruta}: a valid 'id' is missing"
+dev.must_be_map:
+  es: "{ruta}: debe ser un mapa YAML"
+  en: "{ruta}: must be a YAML mapping"
+dev.template:
+  es: |
+    # Lo aportado por el fabricante o anotado por el operador. Lo que falte cuenta como no aportado.
+    # Solo el valor booleano `true` (sin comillas) cuenta como afirmativo. CRIBA nunca convierte esto en "cumple".
+    #
+    # CRIBA-C14:
+    #   aportado: true
+    #   referencia: "URL de la ficha o nombre del documento"
+    #   periodo_declarado: "5 años desde la compra"
+    # CRIBA-C15:
+    #   acceso: true
+    #   actualizaciones_automaticas_por_defecto: true
+    # CRIBA-C16:
+    #   instrucciones_disponibles: true
+    #   restablecimiento_completado: true
+    #   datos_accesibles_tras_restablecer: false
+    # CRIBA-C13:    # canal de actualización (necesita una captura: comando `capture`)
+    #   destinos_actualizacion: [ota.fabricante.com, 93.184.216.34]   # a qué destinos va la actualización que provocaste
+    #   procedimiento: "forcé la comprobación de actualización desde la app a las 10:00"
+    #   sin_mecanismo_de_actualizacion: true    # úsalo solo si el dispositivo no se actualiza (pasa a documental)
+    # CRIBA-C02:    # servicios (puertos TCP) que el fabricante declara necesarios
+    #   aportado: true
+    #   referencia: "manual del fabricante, p. 12"
+    #   servicios_declarados:
+    #     - {puerto: 22, servicio: ssh}
+    #     - {puerto: 443}
+    # CRIBA-C17:
+    #   aportado: true
+    #   referencia: "..."
+    # (igual para CRIBA-C19, C20, C21 y C22)
+  en: |
+    # What the manufacturer supplied or the operator noted. Anything missing counts as not supplied.
+    # Only the boolean value `true` (no quotes) counts as affirmative. CRIBA never turns this into "cumple" (compliant).
+    # The field names below are part of the format and stay in Spanish.
+    #
+    # CRIBA-C14:
+    #   aportado: true
+    #   referencia: "URL of the product page or name of the document"
+    #   periodo_declarado: "5 years from purchase"
+    # CRIBA-C15:
+    #   acceso: true
+    #   actualizaciones_automaticas_por_defecto: true
+    # CRIBA-C16:
+    #   instrucciones_disponibles: true
+    #   restablecimiento_completado: true
+    #   datos_accesibles_tras_restablecer: false
+    # CRIBA-C13:    # update channel (needs a capture: `capture` command)
+    #   destinos_actualizacion: [ota.fabricante.com, 93.184.216.34]   # destinations the update you triggered goes to
+    #   procedimiento: "I forced the update check from the app at 10:00"
+    #   sin_mecanismo_de_actualizacion: true    # use only if the device does not update (becomes documentary)
+    # CRIBA-C02:    # services (TCP ports) the manufacturer declares as necessary
+    #   aportado: true
+    #   referencia: "manufacturer manual, p. 12"
+    #   servicios_declarados:
+    #     - {puerto: 22, servicio: ssh}
+    #     - {puerto: 443}
+    # CRIBA-C17:
+    #   aportado: true
+    #   referencia: "..."
+    # (same for CRIBA-C19, C20, C21 and C22)
+
+dev.bad_field:
+  es: "Campo no editable: '{campo}'. Disponibles: {campos}"
+  en: "Field cannot be edited: '{campo}'. Available: {campos}"
+cli.device_list_empty:
+  es: "No hay dispositivos registrados. Crea uno con: python -m criba new-device"
+  en: "No devices registered. Create one with: python -m criba new-device"
+cli.device_list_skipped:
+  es: "No se pudo leer: {msg}"
+  en: "Could not be read: {msg}"
+cli.device_updated:
+  es: "{campo} actualizado en {id}: {valor}"
+  en: "{campo} updated in {id}: {valor}"
+cli.device_ip_changed:
+  es: "Aviso: la IP ha cambiado; los escaneos guardados corresponden a la IP anterior. Repite el escaneo."
+  en: "Warning: the IP has changed; the saved scans belong to the previous IP. Run the scan again."
+cli.device_remove_confirm:
+  es: "Se borrará la carpeta {ruta} con sus escaneos, aportaciones e informes. ¿Continuar? [s/N] "
+  en: "The folder {ruta} will be deleted with its scans, supplied evidence and reports. Continue? [y/N] "
+cli.device_removed:
+  es: "Dispositivo {id} eliminado."
+  en: "Device {id} removed."
+dev.field.id:
+  es: "Identificador"
+  en: "Identifier"
+dev.field.name:
+  es: "Nombre"
+  en: "Name"
+dev.field.ip:
+  es: "IP"
+  en: "IP"
+dev.field.type:
+  es: "Tipo"
+  en: "Type"
+dev.field.manufacturer:
+  es: "Fabricante"
+  en: "Manufacturer"
+dev.field.model:
+  es: "Modelo"
+  en: "Model"
+dev.field.firmware:
+  es: "Firmware"
+  en: "Firmware"
+dev.field.notes:
+  es: "Notas"
+  en: "Notes"
+dev.field.folder:
+  es: "Carpeta"
+  en: "Folder"
+opt.manufacturer:
+  es: "Fabricante"
+  en: "Manufacturer"
+opt.model:
+  es: "Modelo"
+  en: "Model"
+opt.firmware:
+  es: "Versión de firmware"
+  en: "Firmware version"
+opt.notes:
+  es: "Notas libres"
+  en: "Free notes"
+cmd.device:
+  es: "Lista, muestra, edita o elimina dispositivos registrados"
+  en: "Lists, shows, edits or removes registered devices"
+cmd.device_list:
+  es: "Lista los dispositivos registrados"
+  en: "Lists the registered devices"
+cmd.device_show:
+  es: "Muestra todos los campos de un dispositivo"
+  en: "Shows every field of a device"
+cmd.device_set:
+  es: "Cambia un campo de un dispositivo"
+  en: "Changes a field of a device"
+cmd.device_remove:
+  es: "Elimina un dispositivo y su carpeta"
+  en: "Removes a device and its folder"
+
+motor.input_absent:
+  es: "No se aporta la entrada '{entrada}'"
+  en: "The input '{entrada}' is not supplied"
+motor.input_declared:
+  es: "Se declara la entrada '{entrada}'"
+  en: "The input '{entrada}' is declared"
+motor.rule0:
+  es: "Servicio ausente con el escaneo válido"
+  en: "Service absent with a valid scan"
+motor.rule0_default:
+  es: "Servicio ausente con el escaneo válido (valor por defecto)"
+  en: "Service absent with a valid scan (default value)"
+motor.rule0_cannot_demonstrate:
+  es: "Servicio ausente, pero el control no puede demostrar cumplimiento"
+  en: "Service absent, but the control cannot demonstrate compliance"
+motor.rule1:
+  es: "Hay evidencia de incumplimiento"
+  en: "There is evidence of non-compliance"
+motor.rule2:
+  es: "Falla alguna precondición de validez"
+  en: "A validity precondition fails"
+motor.rule3:
+  es: "Evidencia positiva con la prueba válida"
+  en: "Positive evidence from a valid test"
+motor.rule4_documentary:
+  es: "Resultado habitual del control: evidencia aportada, no cumplimiento"
+  en: "Usual outcome for this control: supplied evidence, not compliance"
+motor.rule4_network:
+  es: "El control no puede demostrar cumplimiento desde la red"
+  en: "The control cannot demonstrate compliance from the network"
+motor.rule4_none:
+  es: "Sin evidencia de incumplimiento ni evidencia positiva"
+  en: "No evidence of non-compliance and no positive evidence"
+
+report.title:
+  es: "Informe CRIBA"
+  en: "CRIBA report"
+report.notice:
+  es: "Evaluación técnica preliminar y orientativa de controles observables: no equivale a una declaración de conformidad con el Reglamento (UE) 2024/2847 ni la sustituye. «Cumple» solo se emite con evidencia positiva observada. Los controles que solo detectan incumplimientos (credenciales por defecto, versiones vulnerables conocidas) y los documentales o manuales no pueden dar «cumple» desde este análisis: lo aportado se registra como evidencia aportada, no como cumplimiento."
+  en: "Preliminary, indicative technical assessment of observable controls: it is not, and does not replace, an EU declaration of conformity under Regulation (EU) 2024/2847. “Compliant” (cumple) is only issued with observed positive evidence. Controls that can only detect non-compliance (default credentials, known vulnerable versions) and documentary or manual controls cannot yield “compliant” from this analysis: what is supplied is recorded as supplied evidence, not as compliance."
+report.state.cumple:
+  es: "Cumple"
+  en: "Compliant"
+report.state.no_cumple:
+  es: "No cumple"
+  en: "Non-compliant"
+report.state.sin_evidencia_suficiente:
+  es: "Sin evidencia suficiente"
+  en: "Insufficient evidence"
+report.state.no_verificable:
+  es: "No verificable"
+  en: "Not verifiable"
+report.state.requiere_evidencia_documental:
+  es: "Requiere evidencia documental"
+  en: "Requires documentary evidence"
+report.device:
+  es: "Dispositivo"
+  en: "Device"
+report.req_cra:
+  es: "Requisito del CRA"
+  en: "CRA requirement"
+report.req_etsi:
+  es: "ETSI EN 303 645"
+  en: "ETSI EN 303 645"
+report.req_isvs:
+  es: "OWASP ISVS"
+  en: "OWASP ISVS"
+report.not_proven:
+  es: "Qué no demuestra"
+  en: "What it does not prove"
+report.filter_all:
+  es: "Todos"
+  en: "All"
+report.filter_state:
+  es: "Estado"
+  en: "Status"
+report.filter_priority:
+  es: "Prioridad"
+  en: "Priority"
+report.filter_type:
+  es: "Tipo de verificación"
+  en: "Verification type"
+report.filter_req:
+  es: "Requisito CRA"
+  en: "CRA requirement"
+report.filter_search:
+  es: "Buscar"
+  en: "Search"
+report.sort_by:
+  es: "Ordenar por"
+  en: "Sort by"
+report.sort_state:
+  es: "Estado"
+  en: "Status"
+report.sort_control:
+  es: "Control"
+  en: "Control"
+report.sort_priority:
+  es: "Prioridad"
+  en: "Priority"
+report.sort_type:
+  es: "Tipo de verificación"
+  en: "Verification type"
+report.filter_reset:
+  es: "Reiniciar"
+  en: "Reset"
+report.showing:
+  es: "Mostrando {n} de {total} controles"
+  en: "Showing {n} of {total} controls"
+report.no_match:
+  es: "Ningún control coincide con los filtros."
+  en: "No control matches the filters."
+report.firmware:
+  es: "firmware"
+  en: "firmware"
+report.matrix:
+  es: "Matriz"
+  en: "Matrix"
+report.generated:
+  es: "generado"
+  en: "generated"
+report.tcp_scan:
+  es: "escaneo TCP"
+  en: "TCP scan"
+report.udp_scan:
+  es: "UDP"
+  en: "UDP"
+report.yes:
+  es: "sí"
+  en: "yes"
+report.no:
+  es: "no"
+  en: "no"
+report.evaluated:
+  es: "Controles evaluados: {n} de {total}"
+  en: "Controls evaluated: {n} of {total}"
+report.failed_preconditions:
+  es: "Precondiciones fallidas: {lista}"
+  en: "Failed preconditions: {lista}"
+report.rule:
+  es: "regla"
+  en: "rule"
+report.priority:
+  es: "prioridad"
+  en: "priority"
+report.type:
+  es: "tipo"
+  en: "type"
+report.no_evaluator:
+  es: "Controles sin evaluador todavía (sin estado)"
+  en: "Controls without an evaluator yet (no state)"
+report.none:
+  es: "Ninguno"
+  en: "None"

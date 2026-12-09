@@ -1,0 +1,80 @@
+{
+  "formato": "criba-captura/1",
+  "objetivo": "192.168.8.70",
+  "fecha": "2026-11-17T12:40:14+00:00",
+  "fichero": "03_enchufe_varios_destinos.pcapng",
+  "paquetes_leidos": 5,
+  "paquetes_del_dispositivo": 5,
+  "flujos": [
+    {
+      "protocolo": "udp",
+      "ip_destino": "162.159.200.1",
+      "puerto_destino": 123,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 48,
+      "bytes_entrantes": 0,
+      "primero": "2026-11-17T10:00:12+00:00",
+      "ultimo": "2026-11-17T10:00:12+00:00"
+    },
+    {
+      "protocolo": "tcp",
+      "ip_destino": "93.184.216.50",
+      "puerto_destino": 8883,
+      "nombre": "api.ejemplo-nube.example",
+      "cifrado": "cifrado",
+      "motivo": "handshake_tls",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 43,
+      "bytes_entrantes": 0,
+      "primero": "2026-11-17T10:00:03+00:00",
+      "ultimo": "2026-11-17T10:00:03+00:00"
+    },
+    {
+      "protocolo": "udp",
+      "ip_destino": "93.184.216.60",
+      "puerto_destino": 443,
+      "nombre": "",
+      "cifrado": "cifrado",
+      "motivo": "quic",
+      "ambito": "publico",
+      "paquetes": 1,
+      "bytes_salientes": 25,
+      "bytes_entrantes": 0,
+      "primero": "2026-11-17T10:00:09+00:00",
+      "ultimo": "2026-11-17T10:00:09+00:00"
+    },
+    {
+      "protocolo": "udp",
+      "ip_destino": "192.168.8.1",
+      "puerto_destino": 53,
+      "nombre": "",
+      "cifrado": "indeterminado",
+      "motivo": "indeterminado",
+      "ambito": "privado",
+      "paquetes": 1,
+      "bytes_salientes": 0,
+      "bytes_entrantes": 58,
+      "primero": "2026-11-17T10:00:00+00:00",
+      "ultimo": "2026-11-17T10:00:00+00:00"
+    },
+    {
+      "protocolo": "tcp",
+      "ip_destino": "192.168.8.1",
+      "puerto_destino": 1883,
+      "nombre": "",
+      "cifrado": "en_claro",
+      "motivo": "puerto_en_claro",
+      "ambito": "privado",
+      "paquetes": 1,
+      "bytes_salientes": 21,
+      "bytes_entrantes": 0,
+      "primero": "2026-11-17T10:00:06+00:00",
+      "ultimo": "2026-11-17T10:00:06+00:00"
+    }
+  ]
+}

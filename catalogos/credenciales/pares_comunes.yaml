@@ -1,0 +1,22 @@
+# Pares usuario/contraseña por defecto muy conocidos que CRIBA prueba en el control C03.
+# PRUEBA INTRUSIVA: solo se ejecuta con `analyze --credentials` y confirmación. Un intento por par, con pausa.
+#
+# DECISIONES PENDIENTES (se declaran como limitaciones en la memoria):
+#   - Lista mínima, sin fuente citable. No pretende ser exhaustiva: rechazar estos pares NO prueba que las
+#     credenciales sean seguras (puede haber otras débiles). El control nunca da "cumple".
+#   - El director debe fijar el número de pares y si se añaden credenciales de fabricantes concretos.
+#   - La contraseña vacía representa una cuenta sin contraseña.
+nombre: pares_comunes
+version: "0.1-borrador"
+fecha: "2026-11-15"
+estado: borrador
+fuente: "Propuesta propia de credenciales por defecto genéricas. Pendiente de decidir con el director."
+pares:
+  - {usuario: "admin",   contrasena: "admin"}
+  - {usuario: "admin",   contrasena: "password"}
+  - {usuario: "admin",   contrasena: "1234"}
+  - {usuario: "admin",   contrasena: ""}
+  - {usuario: "root",    contrasena: "root"}
+  - {usuario: "root",    contrasena: "toor"}
+  - {usuario: "user",    contrasena: "user"}
+  - {usuario: "test",    contrasena: "test"}

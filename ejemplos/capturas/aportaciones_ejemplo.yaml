@@ -1,0 +1,13 @@
+# Ejemplo de lo que el operador añadiría a dispositivos/<id>/aportaciones.yaml para C13.
+# (Fichero ilustrativo; no lo usa ningún comando por sí solo.)
+
+# Caso 1 — el operador declara a qué destinos va la actualización que provocó.
+# Es lo más preciso: con destinos declarados, SOLO esos flujos cuentan como "actualización".
+CRIBA-C13:
+  destinos_actualizacion: [ota.ejemplo-fabricante.example, "93.184.216.10"]
+  procedimiento: "forcé la comprobación de actualización desde la app a las 10:00 mientras capturaba"
+
+# Caso 2 — el dispositivo NO se actualiza (no tiene mecanismo). Entonces C13 pasa a documental.
+# (Usa uno u otro, no los dos a la vez.)
+# CRIBA-C13:
+#   sin_mecanismo_de_actualizacion: true
