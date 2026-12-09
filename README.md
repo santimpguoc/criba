@@ -10,26 +10,31 @@ Solo debe usarse sobre dispositivos propios o con autorización expresa. Las com
 
 ## Estado
 
-Versión en desarrollo (fase 3 del TFM).
+Versión 1 en cierre (fase 4 del TFM, validación). Los 22 controles de la matriz tienen evaluador.
 
 | Pieza | Estado |
 |---|---|
-| Matriz de controles v0.3 (`matriz/`) | Hecha. Borrador pendiente de revisión del director |
+| Matriz de controles v0.3 (`matriz/`): 22 controles, precondiciones y reglas de decisión | Hecha; pendiente de la revisión final del director |
 | Cargador y validador de la matriz | Hecho |
-| Motor de decisión (función pura) | Hecho, con tablas de casos e invariantes |
-| Lectura de escaneos Nmap (XML) y catálogos | Hecho, probado con XML simulados; falta contrastar con un escaneo real |
-| Evaluadores por red: C01, C10, C12 | Hechos (borrador) |
-| Evaluadores documentales y manuales: C14 a C17, C19 a C22 | Hechos (a partir de `aportaciones.yaml`) |
-| Evaluadores por red restantes: C13, C18 | Pendientes |
-| Carpeta por dispositivo (`dispositivos/<id>/`) e informe JSON y HTML | Hechos |
-| Órdenes sencillas en inglés (`help`, `scan`, `analyze`) que ejecutan Nmap | Hechas; probadas con Nmap simulado, falta una prueba real |
-| Entorno de referencia (casos conforme, no conforme e inconcluso) | Pendiente |
+| Motor de decisión (función pura, cinco estados) | Hecho, con tablas de casos e invariantes |
+| Escaneo con Nmap (TCP, UDP, SSH, TLS, banners) y sondeos propios (MQTT, rutas de administración HTTP) | Hecho y probado en real |
+| Versiones vulnerables (C07) sobre una copia local de la NVD, con comparación opcional en línea (vulners) | Hecho y probado en real |
+| Credenciales por defecto (C03), prueba intrusiva opcional (`--credentials`) | Hecha y probada en real (máquina virtual) |
+| Contacto de divulgación security.txt del fabricante (C08) | Hecho y probado en real |
+| Captura de tráfico (C13 y C18): lectura de pcap/pcapng aportados por el operador, solo metadatos | Hecha; probada con capturas sintéticas (`ejemplos/capturas/`) |
+| Controles documentales y manuales (C14 a C17, C19 a C22) a partir de `aportaciones.yaml` | Hechos |
+| Informe JSON y HTML (filtros, requisito CRA, códigos ETSI e ISVS, «qué no demuestra») | Hecho |
+| Órdenes en inglés y mensajes en castellano o inglés | Hecho |
+| Pruebas automáticas (`unittest`, sin dependencias externas) | 524 pruebas en verde |
+| Validación | Máquina virtual de referencia y seis dispositivos IoT reales |
 
 ## Cómo funciona
 
 La matriz (`matriz/criba_matriz_v0.3.yaml`) es el contrato: define qué se comprueba, con qué precondiciones de validez y cómo se decide el resultado. El motor aplica la misma regla a todos los controles y devuelve uno de cinco estados: `cumple`, `no_cumple`, `sin_evidencia_suficiente`, `no_verificable` y `requiere_evidencia_documental`.
 
 Las comprobaciones devuelven observaciones; un evaluador por control las reduce a las señales que el motor entiende (`Senales`). Las condiciones de la sección `resultados` de la matriz siguen siendo texto para quien lee: la lógica ejecutable está en el motor y en esos evaluadores.
+
+Requisitos: Python 3.10 o superior, PyYAML y Nmap (en Windows, también Npcap y una consola como administrador para el escaneo UDP).
 
 ## Flujo con un dispositivo (ver también `COMANDOS.md`)
 
@@ -42,7 +47,6 @@ python -m criba config set language en   # idioma de los textos (es, en); las ó
 ```
 
 Solo se aceptan IP privadas. La carpeta `dispositivos/` está en `.gitignore` porque los XML incluyen IP, MAC y banners.
-Los controles sin evaluador aparecen en el informe aparte y sin estado.
 
 ## Pruebas y validación de la matriz
 
@@ -54,4 +58,4 @@ PYTHONPATH=src python -m criba validar matriz/criba_matriz_v0.3.yaml
 
 ## Licencias
 
-Código: Apache 2.0 (falta añadir el fichero `LICENSE`). Matriz: CC BY-SA 4.0, porque deriva de OWASP ISVS.
+Código: Apache 2.0 (fichero `LICENSE`). Matriz de controles (`matriz/`): CC BY-SA 4.0, porque deriva de OWASP ISVS.

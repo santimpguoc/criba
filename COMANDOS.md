@@ -1,4 +1,4 @@
-# Órdenes de CRIBA (borrador para revisar)
+# Órdenes de CRIBA
 
 Se ejecutan con `python -m criba ORDEN`. **Los nombres de las órdenes y las opciones están siempre en inglés**; los textos de ayuda y
 los mensajes salen en el idioma configurado (castellano o inglés). Ayuda: `python -m criba help`.
@@ -46,6 +46,9 @@ Después abre `dispositivos\camara-01\informe.html` en el navegador. Lo que apor
 | `--tcp-only`, `--udp-only` | Limita el escaneo a un protocolo. |
 | `--nmap RUTA` | Ruta a `nmap.exe` si CRIBA no lo encuentra (busca en el PATH y en `C:\Program Files (x86)\Nmap`). |
 | `--timeout SEGUNDOS` | Tiempo máximo por escaneo (3600 por defecto). |
+| `--fast` | Escaneo TCP más rápido (`-T4` y ritmo mínimo forzado), para dispositivos que filtran puertos. Como administrador usa además el SYN scan (`-sS`), que es el que más acelera; sin administrador avisa y sigue con el escaneo normal. |
+| `--credentials` | Prueba **intrusiva** de credenciales por defecto (C03) en SSH y FTP con la lista corta del catálogo. Pide su propia confirmación; nunca se hace por defecto ni solo con `--yes`. Ver abajo. |
+| `--vulners` | Comparación opcional en línea de C07 con vulners.com (envía fabricante, producto y versión de cada servicio). Pide su propia confirmación. Ver abajo. |
 | `--matrix`, `--catalogs` | Otra matriz u otra carpeta de catálogos (por defecto, las del proyecto). |
 
 ## Copia local de la NVD
