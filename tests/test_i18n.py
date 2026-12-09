@@ -134,7 +134,8 @@ class InformeEnInglesTest(Base):
         self.assertIn("Insufficient evidence", h)
         self.assertIn("CRIBA report", h)
         self.assertNotIn("Sin evidencia suficiente", h)
-        self.assertTrue(inf["aviso"].startswith("“Compliant”"))
+        self.assertTrue(inf["aviso"].startswith("Preliminary"))
+        self.assertIn("“Compliant”", inf["aviso"])
         fijar_idioma("es")
         self.assertIn("Sin evidencia suficiente", a_html(construir_informe(m, dis, ctx)))
 

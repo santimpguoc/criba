@@ -755,8 +755,8 @@ report.title:
   es: "Informe CRIBA"
   en: "CRIBA report"
 report.notice:
-  es: "«Cumple» solo se emite con evidencia positiva observada. Los controles que solo detectan incumplimientos (credenciales por defecto, versiones vulnerables conocidas) y los documentales o manuales no pueden dar «cumple» desde este análisis: lo aportado se registra como evidencia aportada, no como cumplimiento."
-  en: "“Compliant” (cumple) is only issued with observed positive evidence. Controls that can only detect non-compliance (default credentials, known vulnerable versions) and documentary or manual controls cannot yield “compliant” from this analysis: what is supplied is recorded as supplied evidence, not as compliance."
+  es: "Evaluación técnica preliminar y orientativa de controles observables: no equivale a una declaración de conformidad con el Reglamento (UE) 2024/2847 ni la sustituye. «Cumple» solo se emite con evidencia positiva observada. Los controles que solo detectan incumplimientos (credenciales por defecto, versiones vulnerables conocidas) y los documentales o manuales no pueden dar «cumple» desde este análisis: lo aportado se registra como evidencia aportada, no como cumplimiento."
+  en: "Preliminary, indicative technical assessment of observable controls: it is not, and does not replace, an EU declaration of conformity under Regulation (EU) 2024/2847. “Compliant” (cumple) is only issued with observed positive evidence. Controls that can only detect non-compliance (default credentials, known vulnerable versions) and documentary or manual controls cannot yield “compliant” from this analysis: what is supplied is recorded as supplied evidence, not as compliance."
 report.state.cumple:
   es: "Cumple"
   en: "Compliant"
