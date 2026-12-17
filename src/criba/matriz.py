@@ -94,11 +94,23 @@ class Control:
 
 
 @dataclass(frozen=True)
+class NoVerificable:
+    """Aspecto del anexo I que CRIBA no puede comprobar con su alcance (red IP, sin firmware, no intrusivo).
+
+    No es un control: no recibe estado. El informe lo lista aparte, con su motivo.
+    """
+    ref: str
+    aspecto: str
+    motivo: str
+
+
+@dataclass(frozen=True)
 class Matriz:
     version: str
     controles: dict[str, Control]
     comunes: dict[str, tuple[str, ...]]
     comprobaciones: frozenset[str]
+    no_verificables: tuple[NoVerificable, ...] = ()
 
     def ids_comunes_de(self, control: Control) -> tuple[str, ...]:
         return tuple(i for g in control.grupos_comunes for i in self.comunes[g])
@@ -246,6 +258,18 @@ def validar(raw: Any) -> list[str]:
         if not isinstance(casos, dict) or any(not casos.get(k) for k in CASOS_VALIDACION):
             errores.append(f"{cid}: casos_validacion requiere {', '.join(CASOS_VALIDACION)}")
 
+    # Aspectos no verificables (opcional): lista de {ref, aspecto, motivo}, todos textos no vacíos
+    nv = raw.get("requisitos_no_verificables")
+    if nv is not None:
+        if not isinstance(nv, list):
+            errores.append("requisitos_no_verificables debe ser una lista")
+        else:
+            for n, item in enumerate(nv):
+                if not isinstance(item, dict) or any(
+                    not isinstance(item.get(k), str) or not item.get(k, "").strip() for k in ("ref", "aspecto", "motivo")
+                ):
+                    errores.append(f"requisitos_no_verificables[{n}]: requiere ref, aspecto y motivo")
+
     # Ids de precondición únicos en toda la matriz
     vistos: set[str] = set()
     for pid in todos_pre:
@@ -291,6 +315,10 @@ def construir(raw: dict[str, Any]) -> Matriz:
         controles=controles,
         comunes=comunes,
         comprobaciones=frozenset(raw["comprobaciones"]),
+        no_verificables=tuple(
+            NoVerificable(str(n["ref"]).strip(), str(n["aspecto"]).strip(), str(n["motivo"]).strip())
+            for n in (raw.get("requisitos_no_verificables") or [])
+        ),
     )
 
 

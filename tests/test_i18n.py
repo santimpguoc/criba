@@ -104,6 +104,15 @@ class AyudaTest(Base):
         self.assertIn("Nmap instalado", self.ayuda("es"))
         self.assertIn("Nmap installed", self.ayuda("en"))
 
+    def test_la_ayuda_cubre_las_opciones_de_escaneo(self):
+        parser = cli._construir_parser()
+        sub = next(a for a in parser._actions if a.dest == "orden").choices["analyze"]
+        opciones = {o for a in sub._actions for o in a.option_strings if o.startswith("--") and o != "--help"}
+        for idioma in IDIOMAS:
+            texto = self.ayuda(idioma)
+            for o in opciones:
+                self.assertIn(o, texto, f"{o} [{idioma}]")
+
     def test_la_ayuda_cubre_las_ordenes_reales(self):
         parser = cli._construir_parser()
         reales = set(next(a for a in parser._actions if a.dest == "orden").choices)

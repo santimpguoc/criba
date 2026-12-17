@@ -25,7 +25,7 @@ Versión 1 en cierre (fase 4 del TFM, validación). Los 22 controles de la matri
 | Controles documentales y manuales (C14 a C17, C19 a C22) a partir de `aportaciones.yaml` | Hechos |
 | Informe JSON y HTML (filtros, requisito CRA, códigos ETSI e ISVS, «qué no demuestra») | Hecho |
 | Órdenes en inglés y mensajes en castellano o inglés | Hecho |
-| Pruebas automáticas (`unittest`, sin dependencias externas) | 524 pruebas en verde |
+| Pruebas automáticas (`unittest`, sin dependencias externas) | 533 pruebas en verde |
 | Validación | Máquina virtual de referencia y seis dispositivos IoT reales |
 
 ## Cómo funciona
@@ -53,8 +53,12 @@ Solo se aceptan IP privadas. La carpeta `dispositivos/` está en `.gitignore` po
 ```bash
 pip install pyyaml
 PYTHONPATH=src python -m unittest discover -s tests -v
-PYTHONPATH=src python -m criba validar matriz/criba_matriz_v0.3.yaml
+PYTHONPATH=src python -m criba validate matriz/criba_matriz_v0.3.yaml
 ```
+
+## Ampliar CRIBA
+
+Para añadir comprobaciones, controles o entradas a los catálogos sin romper el diseño, ver `docs/AMPLIAR_CRIBA.md`.
 
 ## Licencias
 

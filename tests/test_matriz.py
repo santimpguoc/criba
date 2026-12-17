@@ -46,6 +46,32 @@ class MatrizRealTest(unittest.TestCase):
         self.assertEqual(m.controles["CRIBA-C13"].si_entrada_declarada.entrada, "sin_mecanismo_de_actualizacion")
 
 
+class NoVerificablesTest(unittest.TestCase):
+    def test_la_matriz_carga_los_once_aspectos(self):
+        m = cargar_matriz(RUTA)
+        self.assertEqual(len(m.no_verificables), 11)
+        refs = {n.ref for n in m.no_verificables}
+        self.assertIn("CRA-I.2i", refs)
+        self.assertIn("Alcance", refs)
+        self.assertTrue(all(n.aspecto and n.motivo for n in m.no_verificables))
+
+    def test_los_motivos_no_conservan_notas_internas(self):
+        m = cargar_matriz(RUTA)
+        textos = " ".join(n.motivo for n in m.no_verificables)
+        self.assertNotIn("pendiente de confirmar", textos)
+        self.assertNotIn("red de pruebas", textos)
+
+    def test_aspecto_sin_motivo_es_un_error(self):
+        raw = copy.deepcopy(cargar_raw())
+        del raw["requisitos_no_verificables"][0]["motivo"]
+        self.assertTrue(any("requisitos_no_verificables[0]" in e for e in validar(raw)))
+
+    def test_lista_mal_formada_es_un_error(self):
+        raw = copy.deepcopy(cargar_raw())
+        raw["requisitos_no_verificables"] = "texto"
+        self.assertTrue(any("debe ser una lista" in e for e in validar(raw)))
+
+
 class MatrizInvalidaTest(unittest.TestCase):
     def errores_tras(self, mutar):
         raw = copy.deepcopy(cargar_raw())
