@@ -868,6 +868,15 @@ report.type:
 report.no_evaluator:
   es: "Controles sin evaluador todavía (sin estado)"
   en: "Controls without an evaluator yet (no state)"
+report.not_verifiable_title:
+  es: "Aspectos no verificables con este enfoque"
+  en: "Aspects not verifiable with this approach"
+report.not_verifiable_intro:
+  es: "Estos aspectos del anexo I del Reglamento (UE) 2024/2847 no pueden comprobarse desde la red, sin acceso al firmware y con pruebas no intrusivas. No son controles y no reciben estado: este informe no afirma nada sobre ellos. Su comprobación requiere otros medios, como el análisis del firmware o la documentación del fabricante."
+  en: "These aspects of Annex I of Regulation (EU) 2024/2847 cannot be checked from the network, without firmware access and with non-intrusive tests. They are not controls and receive no state: this report makes no claim about them. Checking them requires other means, such as firmware analysis or the manufacturer's documentation."
+report.not_verifiable_count:
+  es: "{n} aspectos no verificables (ver al final)"
+  en: "{n} aspects not verifiable (see the end)"
 report.none:
   es: "Ninguno"
   en: "None"

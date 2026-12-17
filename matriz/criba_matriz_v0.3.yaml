@@ -764,7 +764,7 @@ requisitos_no_verificables:
 
   - ref: CRA-I.2f
     aspecto: Integridad de datos, comandos, programas y configuración, con informe de corrupciones
-    motivo: Casi todo es interno al dispositivo (firmas, arranque seguro). El canal cifrado en tránsito se trata en C04, C10, C11 y C13, pero no equivale a integridad
+    motivo: Casi todo es interno al dispositivo (firmas, arranque seguro). El cifrado en tránsito se trata en C04, C10, C11 y C13, pero no equivale a integridad
     fuente: PEC2_01 y PEC2_03
 
   - ref: CRA-I.2h
@@ -774,7 +774,7 @@ requisitos_no_verificables:
 
   - ref: CRA-I.2i
     aspecto: Minimizar el impacto negativo del producto sobre otros servicios o redes
-    motivo: Sin equivalencia en ISVS y solo débil en ETSI; observación del tráfico con baja prioridad. Cambio propuesto en el paso 2, pendiente de confirmar
+    motivo: Sin equivalencia en ISVS y solo débil en ETSI; comprobarlo exigiría pruebas intrusivas
     fuente: PEC2_03, apartado 4
 
   - ref: CRA-I.2k
@@ -784,12 +784,12 @@ requisitos_no_verificables:
 
   - ref: CRA-I.2d
     aspecto: Informe de posibles accesos no autorizados
-    motivo: Función interna del dispositivo; no observable desde la red
+    motivo: Función interna del dispositivo, no observable desde la red
     fuente: PEC2_01
 
   - ref: CRA-I.2d
     aspecto: Protección frente a fuerza bruta (ETSI 5.1-5, ISVS 2.1.12)
-    motivo: Implica intentos repetidos de autenticación, prueba intrusiva
+    motivo: Implica intentos repetidos de autenticación, que es una prueba intrusiva
     fuente: PEC2_02 y PEC2_03
 
   - ref: CRA-I.2e
@@ -803,11 +803,11 @@ requisitos_no_verificables:
     fuente: PEC2_03
 
   - ref: CRA-II.7
-    aspecto: Firma de actualizaciones y autenticación frente al servidor de actualizaciones (ISVS 3.4.3, 3.4.10)
+    aspecto: Firma de actualizaciones y autenticación frente al servidor de actualizaciones (ISVS 3.4.3 y 3.4.10)
     motivo: Exige análisis del firmware
     fuente: PEC2_03
 
   - ref: Alcance
-    aspecto: Capa radio Wi-Fi (cifrado de la red, WPS, punto de acceso temporal) y Bluetooth Low Energy
-    motivo: Fuera del alcance de la v1 (decisión del 10/10/2026). El dispositivo Wi-Fi se evalúa como dispositivo IP una vez en la red de pruebas
+    aspecto: Capa de radio de la Wi-Fi (cifrado de la red, WPS, punto de acceso temporal) y Bluetooth Low Energy
+    motivo: Fuera del alcance de la versión 1. El dispositivo Wi-Fi se evalúa como dispositivo IP una vez conectado a la red
     fuente: PEC2_11, apartado 8

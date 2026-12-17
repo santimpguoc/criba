@@ -128,6 +128,7 @@ def construir_informe(matriz: Matriz, dispositivo: Dispositivo, ctx: Contexto, a
         "resumen": resumen,
         "controles": controles,
         "sin_evaluador": pendientes,
+        "no_verificables": [{"ref": n.ref, "aspecto": n.aspecto, "motivo": n.motivo} for n in matriz.no_verificables],
         "idioma": idioma_actual(),
         "aviso": t("report.notice"),
     }
@@ -163,10 +164,21 @@ def _evidencia_html(ev: Any) -> str:
 
 def a_html(inf: dict[str, Any]) -> str:
     d = inf["dispositivo"]
+    nv = inf.get("no_verificables") or []
     resumen = "".join(
         f"<li class='{e}' data-estado='{e}'><b>{inf['resumen'][e]}</b> {_e(t('report.state.' + e))}</li>"
         for e in ORDEN_ESTADOS
+        if not (e == "no_verificable" and inf["resumen"][e] == 0 and nv)
     )
+    if nv:
+        # Ningún control termina en "no verificable": son aspectos del anexo I fuera del alcance, listados aparte.
+        resumen += f"<li class='no_verificable'><a href='#no-verificables'>{_e(t('report.not_verifiable_count', n=len(nv)))}</a></li>"
+    seccion_nv = (
+        f"<h2 id='no-verificables'>{_e(t('report.not_verifiable_title'))}</h2>"
+        f"<p>{_e(t('report.not_verifiable_intro'))}</p><ul class='nv'>"
+        + "".join(f"<li><b>{_e(n['ref'])}</b> — {_e(n['aspecto'])}<br><small>{_e(n['motivo'])}</small></li>" for n in nv)
+        + "</ul>"
+    ) if nv else ""
     filas = []
     for c in sorted(inf["controles"], key=lambda x: (ORDEN_ESTADOS.index(x["estado"]), x["control"])):
         cra_ids = " ".join(x["id"] for x in (c.get("requisitos") or {}).get("cra", []))
@@ -237,7 +249,7 @@ summary{{cursor:pointer}} .id{{font-weight:600;margin-right:.4rem}} .est{{float:
 .filtros{{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:end;margin:.8rem 0;padding:.6rem .8rem;border:1px solid var(--bd);border-radius:.4rem}}
 .filtros label{{display:flex;flex-direction:column;font-size:.8rem;color:var(--mut)}} .filtros select,.filtros input,.filtros button{{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:.3rem;padding:.25rem .4rem}}
 .cuenta{{margin-left:auto;font-size:.85rem;color:var(--mut)}} ul.res li[data-estado]{{cursor:pointer}} ul.res li.activo{{outline:2px solid var(--doc)}}
-details[hidden],.filtros[hidden]{{display:none}} p.req{{margin:.3rem 0}}
+details[hidden],.filtros[hidden]{{display:none}} p.req{{margin:.3rem 0}} ul.nv li{{margin:.3rem 0}}
 @media print{{.filtros{{display:none}}}}
 table.ev{{border-collapse:collapse;font-size:.85rem;margin:.3rem 0}} table.ev th,table.ev td{{border:1px solid var(--bd);padding:.2rem .5rem;text-align:left;vertical-align:top}}
 </style></head><body>
@@ -250,6 +262,7 @@ table.ev{{border-collapse:collapse;font-size:.85rem;margin:.3rem 0}} table.ev th
 {barra}
 <div id="controles">{''.join(filas)}</div>
 <p id="f-vacio" hidden>{_e(t('report.no_match'))}</p>
+{seccion_nv}
 <h2>{_e(t('report.no_evaluator'))}</h2><ul>{pend}</ul>
 <script>{JS_FILTROS}</script>
 </body></html>

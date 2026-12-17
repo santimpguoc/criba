@@ -82,6 +82,38 @@ class InformeTest(unittest.TestCase):
         self.assertEqual(len(inf["sin_evaluador"]), 0)
         self.assertEqual(inf["generado_utc"], "2026-11-08T00:00:00+00:00")
 
+    def test_el_informe_lista_los_aspectos_no_verificables(self):
+        inf = self.informe()
+        self.assertEqual(len(inf["no_verificables"]), 11)
+        self.assertEqual(set(inf["no_verificables"][0]), {"ref", "aspecto", "motivo"})
+        # No son controles: no cuentan en el resumen ni en la cobertura
+        self.assertEqual(inf["resumen"]["no_verificable"], 0)
+        self.assertEqual(inf["cobertura"]["total"], 22)
+
+    def test_html_muestra_la_seccion_de_no_verificables(self):
+        h = a_html(self.informe())
+        self.assertIn("id='no-verificables'", h)
+        self.assertIn("href='#no-verificables'", h)
+        self.assertIn("CRA-I.2h", h)
+        self.assertEqual(h.count("<ul class='nv'>"), 1)
+        # el contador de controles "0 No verificable" ya no aparece: se sustituye por el enlace
+        self.assertNotIn("data-estado='no_verificable'", h)
+
+    def test_html_escapa_los_textos_de_no_verificables(self):
+        inf = self.informe()
+        inf["no_verificables"] = [{"ref": "<x>", "aspecto": "a & b", "motivo": "<script>"}]
+        h = a_html(inf)
+        self.assertIn("&lt;x&gt;", h)
+        self.assertNotIn("<script>alert", h)
+        self.assertIn("&lt;script&gt;", h)
+
+    def test_sin_no_verificables_no_hay_seccion(self):
+        inf = self.informe()
+        inf["no_verificables"] = []
+        h = a_html(inf)
+        self.assertNotIn("id='no-verificables'", h)
+        self.assertIn("data-estado='no_verificable'", h)
+
     def test_controles_sin_evaluador_no_tienen_estado(self):
         inf = self.informe()
         ids_eval = {c["control"] for c in inf["controles"]}
