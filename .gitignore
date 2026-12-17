@@ -1,6 +1,7 @@
 ﻿__pycache__/
 *.pyc
 .venv/
-escaneos/
-dispositivos/
-vulnerabilidades/
+/escaneos/
+/dispositivos/
+/vulnerabilidades/
+/Claude outputs/

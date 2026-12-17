@@ -1,0 +1,18 @@
+# Equivalencias de fabricante entre los CPE que informa Nmap (-sV) y los que usa la NVD (control CRIBA-C07).
+# Siempre se consulta también el mismo fabricante que da Nmap; aquí solo van los nombres adicionales.
+#
+# DECISIONES PENDIENTES (se declaran como limitaciones en la memoria):
+#   - Cada entrada puede cambiar también el producto (F5 publica nginx como "nginx" en las entradas antiguas y como
+#     "nginx_open_source" en las recientes).
+#   - Lista mínima, comprobada el 15/11/2026 contra la copia local de la NVD con los servicios de la VM de pruebas.
+#     Otro software puede tener otras diferencias de nombre: sin equivalencia, C07 no encuentra sus vulnerabilidades.
+nombre: equivalencias_cpe
+version: "0.1-borrador"
+fecha: "2026-11-15"
+estado: borrador
+fuente: "Comprobación propia contra la NVD (vulnerabilidades/nvd.sqlite, 14/11/2026)."
+equivalencias:
+  - nmap: "igor_sysoev:nginx"
+    nvd: ["f5:nginx", "f5:nginx_open_source", "nginx:nginx"]  # la NVD cambió de nombre en las entradas recientes
+  - nmap: "vsftpd:vsftpd"
+    nvd: ["vsftpd_project:vsftpd", "beasts:vsftpd"]
