@@ -41,6 +41,14 @@ help.text:
       --tcp-only, --udp-only  Limita el escaneo a uno de los dos protocolos.
       --nmap RUTA           Ruta a nmap.exe si CRIBA no lo encuentra.
       --timeout SEGUNDOS    Tiempo máximo por escaneo (3600 por defecto).
+      --fast                Escaneo TCP más rápido para dispositivos que filtran puertos
+                            (como administrador usa el escaneo SYN). Puede dejar puertos sin
+                            respuesta: el informe lo indica.
+      --credentials         Prueba INTRUSIVA de credenciales por defecto (C03) en SSH y FTP.
+                            Pide su propia confirmación; nunca se hace por defecto.
+      --vulners             Compara las versiones con vulners.com (C07). Envía fabricante,
+                            producto y versión de cada servicio. Pide confirmación.
+      --matrix, --catalogs  Otra matriz u otra carpeta de catálogos.
 
     IDIOMA
       python -m criba config set language en     (idiomas disponibles: es, en)
@@ -87,6 +95,14 @@ help.text:
       --tcp-only, --udp-only  Limit the scan to one of the two protocols.
       --nmap PATH           Path to nmap.exe if CRIBA cannot find it.
       --timeout SECONDS     Maximum time per scan (3600 by default).
+      --fast                Faster TCP scan for devices that filter ports
+                            (as administrator it uses the SYN scan). It may leave ports
+                            without a response: the report says so.
+      --credentials         INTRUSIVE default-credentials test (C03) on SSH and FTP.
+                            Asks for its own confirmation; never done by default.
+      --vulners             Compares versions with vulners.com (C07). Sends vendor,
+                            product and version of each service. Asks for confirmation.
+      --matrix, --catalogs  Another matrix or catalogs folder.
 
     LANGUAGE
       python -m criba config set language es     (available languages: es, en)
