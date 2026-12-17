@@ -37,3 +37,4 @@ Las decisiones de diseño (arquitectura dirigida por la matriz, alcance de red I
 | matriz/criba_matriz_v0.3.yaml (correspondencias ISVS de C09, C11, C12, C15 y C17 contrastadas con el texto de OWASP ISVS 1.0 y su apéndice B) | Claude (asistente) | Pendiente |
 | src/criba/textos.yaml (ayuda: opciones --fast, --credentials, --vulners, --matrix y --catalogs, es y en) y tests/test_i18n.py (la ayuda cubre todas las opciones de escaneo) | Claude (asistente) | Pendiente |
 | docs/AMPLIAR_CRIBA.md (guía para añadir comprobaciones, controles y entradas de catálogo) y README.md (533 pruebas, orden validate corregida, enlace a la guía) | Claude (asistente) | Pendiente |
+| .gitignore (solo excluye las carpetas dispositivos/ y vulnerabilidades/ de la raíz; antes excluía también catalogos/vulnerabilidades/, y el catálogo de equivalencias de C07 no estaba en el repositorio) | Claude (asistente) | Pendiente |
