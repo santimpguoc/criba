@@ -191,7 +191,8 @@ def consultar(con: sqlite3.Connection, esc: Escaneo | None, equivalencias: dict[
     res: list[ServicioConsultado] = []
     for p in servicios_de(esc):
         r = cpe_con_version(p)
-        aviso = any(d in f"{p.version or ''} {p.producto or ''}".lower() for d in DISTRIBUCIONES)
+        # La distribución puede ir en la versión (OpenSSH: "9.6p1 Ubuntu 3ubuntu13.20") o en extrainfo (nginx: "Ubuntu")
+        aviso = any(d in f"{p.version or ''} {p.producto or ''} {p.extra or ''}".lower() for d in DISTRIBUCIONES)
         if r is None:
             res.append(ServicioConsultado(p.numero, p.servicio or "", None, None, (), (), (), aviso))
             continue
