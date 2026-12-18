@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "criba"
-version = "0.0.1.dev0"
+version = "1.0.0"
 description = "CRIBA: evaluación técnica preliminar de controles observables de un dispositivo IoT frente al anexo I del Reglamento (UE) 2024/2847 (CRA)"
 requires-python = ">=3.10"
 dependencies = ["pyyaml>=6"]

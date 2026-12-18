@@ -4,4 +4,4 @@ Evaluación técnica preliminar de controles observables sobre un dispositivo Io
 dirigida por una matriz de controles en YAML. No emite una declaración de conformidad.
 """
 
-__version__ = "0.0.1.dev0"
+__version__ = "1.0.0"
