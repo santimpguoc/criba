@@ -64,9 +64,11 @@ def crear_base(ruta, fecha=FECHA):
     return con
 
 
-def puerto(num, nombre, cpe=None, version=None, metodo="probed", estado="open"):
+def puerto(num, nombre, cpe=None, version=None, metodo="probed", estado="open", extra=None):
     c = f"<cpe>{cpe}</cpe>" if cpe else ""
     v = f' version="{version}"' if version else ""
+    if extra:
+        v += f' extrainfo="{extra}"'
     return (f'<port protocol="tcp" portid="{num}"><state state="{estado}"/>'
             f'<service name="{nombre}"{v} method="{metodo}" conf="10">{c}</service></port>')
 
@@ -179,6 +181,13 @@ class ConsultaTest(unittest.TestCase):
         self.assertEqual(web.productos_nvd, ("igor_sysoev:nginx", "f5:nginx", "f5:nginx_open_source", "nginx:nginx"))
         self.assertEqual([x.cve for x in ftp.coincidencias], ["CVE-2015-1419"])  # 3.0.3 no; <=3.0.5 sí
         self.assertFalse(web.aviso_distribucion)
+
+    def test_aviso_de_distribucion_en_extrainfo(self):
+        # Contraste manual del 18/12/2026: nginx de Ubuntu lleva la distribución en extrainfo, no en la versión
+        nginx_ubuntu = puerto(80, "http", "cpe:/a:igor_sysoev:nginx:1.24.0", "1.24.0", extra="Ubuntu")
+        (web,) = consultar(self.con, tcp(nginx_ubuntu), EQUIV, AHORA).servicios
+        self.assertTrue(web.aviso_distribucion)
+        self.assertEqual([x.cve for x in web.coincidencias], ["CVE-2023-44487", "CVE-2024-7347"])  # el aviso no quita nada
         # sin el catálogo, Nmap y la NVD no coinciden y no se encuentra nada
         sin = consultar(self.con, tcp(NGINX, FTP), {}, AHORA)
         self.assertEqual([s.coincidencias for s in sin.servicios], [(), ()])

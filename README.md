@@ -25,7 +25,7 @@ Versión 1 en cierre (fase 4 del TFM, validación). Los 22 controles de la matri
 | Controles documentales y manuales (C14 a C17, C19 a C22) a partir de `aportaciones.yaml` | Hechos |
 | Informe JSON y HTML (filtros, requisito CRA, códigos ETSI e ISVS, «qué no demuestra») | Hecho |
 | Órdenes en inglés y mensajes en castellano o inglés | Hecho |
-| Pruebas automáticas (`unittest`, sin dependencias externas) | 533 pruebas en verde |
+| Pruebas automáticas (`unittest`, sin dependencias externas) | 534 pruebas en verde |
 | Validación | Máquina virtual de referencia y seis dispositivos IoT reales |
 
 ## Cómo funciona
